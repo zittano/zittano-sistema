@@ -221,7 +221,7 @@ function renderForm(){
       <input type="text" id="g${i}r" data-i="${i}" data-k="rolLibre" value="${esc(parentescoDe(g.rol))}" placeholder="Ej: Il prozio">
     </div>
     <label for="g${i}n">Nombre completo</label><input type="text" id="g${i}n" data-i="${i}" data-k="nombre" value="${esc(g.nombre)}">
-    <label for="g${i}d">Nacimiento (lugar · año)</label><input type="text" id="g${i}d" data-i="${i}" data-k="dato" value="${esc(g.dato)}">
+    <label for="g${i}d">Nacimiento <span class="opc">— el lugar va siempre, el año si lo tenés</span></label><input type="text" id="g${i}d" data-i="${i}" data-k="dato" value="${esc(g.dato)}" placeholder="Nato a Calabria · 1889">
     <label for="g${i}c">Casado/a con (opcional)</label><input type="text" id="g${i}c" data-i="${i}" data-k="con" value="${esc(g.con)}">
   </div>`).join('');
 }
@@ -231,6 +231,23 @@ const ship = '<svg width="44" height="30" viewBox="0 0 44 30" fill="none" stroke
 // El año del viaje es opcional: muchas veces no figura en las actas y no
 // tiene sentido obligar a inventarlo. Sin año, la franja del barco queda
 // "Italia → Buenos Aires" a secas, sin el "·" colgando.
+// El campo de nacimiento se escribe "Nato a <lugar> · <año>". Si falta el año
+// queda un "·" colgando al final, y si todavía no escribieron nada queda un
+// "Nato a" suelto. Ninguna de las dos cosas tiene que salir impresa en la hoja.
+// El lugar sí lo ponen siempre, así que lo respetamos tal cual lo escriben.
+function limpiarDato(s){
+  let t = String(s||'').replace(/\s+/g,' ').trim();
+  t = t.replace(/[·,\-–]+$/,'').trim();
+  const m = t.match(/^(Nato|Nata|Nacido|Nacida)\s+(a|en)\s*(.*)$/i);
+  if (m){
+    const resto = m[3].replace(/^[·\s]+/,'').trim();
+    if (!resto) return '';
+    if (/^\d{3,4}$/.test(resto)) return resto;
+    return m[1] + ' ' + m[2] + ' ' + resto;
+  }
+  return t;
+}
+
 function lineaViaje(){
   const anio  = $('anioViaje').value.trim();
   const desde = $('desde').value.trim() || 'Italia';
@@ -250,7 +267,8 @@ function renderSheet(){
     if (i===1){
       h += `<div class="dash"></div><div class="trip">${ship}<div><div class="t1">${lineaViaje()}</div><div class="t2">Cruzó el océano con una valija y un apellido.</div></div></div><div class="dash"></div>`;
     } else if (i>1){ h += '<div class="dbl"><i></i><i></i></div>'; }
-    h += `<div class="p">${i>0?'<div class="dot"></div>':''}<span class="role">${esc(g.rol)}</span><span class="name">${esc(g.nombre)}</span>${g.dato?`<span class="data">${esc(g.dato)}</span>`:''}${g.con?`<span class="sp">${esc(g.con)}</span>`:''}</div>`;
+    const dato = limpiarDato(g.dato);
+    h += `<div class="p">${i>0?'<div class="dot"></div>':''}<span class="role">${esc(g.rol)}</span><span class="name">${esc(g.nombre)}</span>${dato?`<span class="data">${esc(dato)}</span>`:''}${g.con?`<span class="sp">${esc(g.con)}</span>`:''}</div>`;
   });
   if (gens.length===1){
     h += `<div class="dash"></div><div class="trip">${ship}<div><div class="t1">${lineaViaje()}</div><div class="t2">Cruzó el océano con una valija y un apellido.</div></div></div><div class="dash"></div>`;
