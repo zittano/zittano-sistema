@@ -15,6 +15,7 @@ h1{font:700 22px/1.2 'Montserrat',sans-serif;margin:0 0 4px;color:#123D30}
 .intro{margin:0 0 14px;color:#555;font-size:14px}
 .step{margin:22px 0 8px;font-weight:700;color:#123D30;font-size:14px;border-top:1px solid #e6e1d6;padding-top:14px}
 label{display:block;font-size:12.5px;font-weight:600;color:#444;margin:8px 0 3px}
+label .opc{font-weight:500;color:#8a8a8a}
 input[type=text],select{width:100%;font:16px 'Montserrat',sans-serif;padding:9px 10px;border:1px solid #cfc8b8;border-radius:8px;background:#fff}
 input:focus,select:focus{outline:2px solid #123D30;outline-offset:1px}
 .row{display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:8px}
@@ -100,10 +101,11 @@ input:focus,select:focus{outline:2px solid #123D30;outline-offset:1px}
 
 <div class="step">3 · El viaje</div>
 <div class="row">
-<div><label for="anioViaje">Año</label><input type="text" id="anioViaje" value="1912"></div>
-<div><label for="desde">Salió de</label><input type="text" id="desde" value="Napoli"></div>
-<div><label for="hasta">Llegó a</label><input type="text" id="hasta" value="Buenos Aires"></div>
+<div><label for="anioViaje">Año <span class="opc">(si lo sabés)</span></label><input type="text" id="anioViaje" value="1912" placeholder="Dejalo vacío si no figura"></div>
+<div><label for="desde">Salió de</label><input type="text" id="desde" value="Napoli" placeholder="Italia"></div>
+<div><label for="hasta">Llegó a</label><input type="text" id="hasta" value="Buenos Aires" placeholder="Buenos Aires"></div>
 </div>
+<p class="hint">Si el acta no dice el año ni el puerto, dejalos vacíos: la hoja va a decir simplemente <b>Italia → Buenos Aires</b>.</p>
 <div class="row">
 <div><label for="avoGen">La persona italiana era</label><select id="avoGen"><option value="m">Hombre</option><option value="f">Mujer</option></select></div>
 </div>
@@ -226,6 +228,17 @@ function renderForm(){
 
 const ship = '<svg width="44" height="30" viewBox="0 0 44 30" fill="none" stroke="#000" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 19h36l-5 7H9z"/><path d="M12 19v-7h18v7"/><path d="M17 12V5h8v7"/><path d="M2 29c3-2 5-2 8 0s5 2 8 0 5-2 8 0 5 2 8 0 5-2 8 0"/></svg>';
 
+// El año del viaje es opcional: muchas veces no figura en las actas y no
+// tiene sentido obligar a inventarlo. Sin año, la franja del barco queda
+// "Italia → Buenos Aires" a secas, sin el "·" colgando.
+function lineaViaje(){
+  const anio  = $('anioViaje').value.trim();
+  const desde = $('desde').value.trim() || 'Italia';
+  const hasta = $('hasta').value.trim() || 'Buenos Aires';
+  const ruta  = esc(desde) + ' → ' + esc(hasta);
+  return anio ? esc(anio) + ' · ' + ruta : ruta;
+}
+
 function renderSheet(){
   const fem = $('genero').value === 'f';
   const avoF = $('avoGen').value === 'f';
@@ -235,12 +248,12 @@ function renderSheet(){
   let h = '';
   gens.forEach((g,i)=>{
     if (i===1){
-      h += `<div class="dash"></div><div class="trip">${ship}<div><div class="t1">${esc($('anioViaje').value)} · ${esc($('desde').value)} → ${esc($('hasta').value)}</div><div class="t2">Cruzó el océano con una valija y un apellido.</div></div></div><div class="dash"></div>`;
+      h += `<div class="dash"></div><div class="trip">${ship}<div><div class="t1">${lineaViaje()}</div><div class="t2">Cruzó el océano con una valija y un apellido.</div></div></div><div class="dash"></div>`;
     } else if (i>1){ h += '<div class="dbl"><i></i><i></i></div>'; }
     h += `<div class="p">${i>0?'<div class="dot"></div>':''}<span class="role">${esc(g.rol)}</span><span class="name">${esc(g.nombre)}</span>${g.dato?`<span class="data">${esc(g.dato)}</span>`:''}${g.con?`<span class="sp">${esc(g.con)}</span>`:''}</div>`;
   });
   if (gens.length===1){
-    h += `<div class="dash"></div><div class="trip">${ship}<div><div class="t1">${esc($('anioViaje').value)} · ${esc($('desde').value)} → ${esc($('hasta').value)}</div><div class="t2">Cruzó el océano con una valija y un apellido.</div></div></div><div class="dash"></div>`;
+    h += `<div class="dash"></div><div class="trip">${ship}<div><div class="t1">${lineaViaje()}</div><div class="t2">Cruzó el océano con una valija y un apellido.</div></div></div><div class="dash"></div>`;
   } else { h += '<div class="dbl"><i></i><i></i></div>'; }
   h += `<div class="you"><div><span class="role">${ROMAN[gens.length]} · Tu</span><span class="name">${esc($('cliente').value)}</span><span class="cit">${fem?'CITTADINA ITALIANA':'CITTADINO ITALIANO'}</span><span class="data">${fem?'Riconosciuta':'Riconosciuto'} dallo Stato italiano · ${esc($('anioRec').value)}</span></div></div>`;
   $('tree').innerHTML = h;
@@ -308,8 +321,8 @@ $('ok').addEventListener('change', unlock);
 $('print').addEventListener('click', ()=>window.print());
 $('nuevo').addEventListener('click', ()=>{
   gens=[{rol:'I · Il nonno · Italia',nombre:'',dato:'Nato a  · ',con:''},{rol:'II · Il papà',nombre:'',dato:'Nacido en Buenos Aires · ',con:''}];
-  ['apellido','anioViaje','desde','cliente'].forEach(id=>$(id).value='');
-  $('hasta').value='Buenos Aires'; $('anioRec').value=String(new Date().getFullYear());
+  ['apellido','anioViaje','cliente'].forEach(id=>$(id).value='');
+  $('desde').value='Italia'; $('hasta').value='Buenos Aires'; $('anioRec').value=String(new Date().getFullYear());
   renderForm(); changed(); $('apellido').focus();
 });
 
