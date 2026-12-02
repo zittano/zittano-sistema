@@ -10653,7 +10653,7 @@ function ofiPintar(){
         <label style="${lbl}">Entregó en pesos<input type="number" inputmode="numeric" id="ofi-ars-${r.id}" value="${r.monto_ars||''}" placeholder="0" oninput="ofiCalc('${r.id}')" style="${inp}"></label>
         <label style="${lbl}">Vuelto que le diste<input type="number" inputmode="numeric" id="ofi-vu-${r.id}" value="" placeholder="0" oninput="ofiCalc('${r.id}')" style="${inp}"></label>
         <label style="${lbl}">Entregó en dólares<input type="number" inputmode="decimal" id="ofi-usd-${r.id}" value="${r.monto_usd||''}" placeholder="0" oninput="ofiCalc('${r.id}')" style="${inp}"></label>
-        <label style="${lbl};${r.monto_usd?'':'display:none'}" id="ofi-cotl-${r.id}">Cotización dólar hoy<input type="number" inputmode="numeric" id="ofi-cot-${r.id}" value="${r.ultima_cotizacion||''}" placeholder="1700" style="${inp}"></label>
+        <label style="${lbl};${r.monto_usd?'':'display:none'}" id="ofi-cotl-${r.id}">Cotización dólar hoy<input type="number" inputmode="numeric" id="ofi-cot-${r.id}" value="${r.ultima_cotizacion||''}" placeholder="1700" oninput="ofiCalc('${r.id}')" style="${inp}"></label>
       </div>
       <div id="ofi-calc-${r.id}" style="font-size:13px;color:#374151;margin-top:8px"></div>
       <div style="display:flex;gap:9px;margin-top:12px;flex-wrap:wrap">
@@ -10666,12 +10666,24 @@ function ofiPintar(){
 }
 function ofiNum(id){ const el=document.getElementById(id); return el?(parseFloat(el.value)||0):0; }
 function ofiCalc(id){
-  const ars=ofiNum('ofi-ars-'+id), vu=ofiNum('ofi-vu-'+id), usd=ofiNum('ofi-usd-'+id);
-  const cl=document.getElementById('ofi-cotl-'+id); if(cl) cl.style.display=usd>0?'':'none';
+  const ars=ofiNum('ofi-ars-'+id), vu=ofiNum('ofi-vu-'+id), usd=ofiNum('ofi-usd-'+id), cot=ofiNum('ofi-cot-'+id);
+  const r=(ofiFilas||[]).find(x=>x.id===id)||{};
+  // Si el cobro se anotó en dólares, la cotización se pide igual aunque pague
+  // todo en pesos: si no, después no sabemos a qué valor se tomó.
+  const esperaUsd=(parseFloat(r.monto_usd)||0)>0;
+  const cl=document.getElementById('ofi-cotl-'+id);
+  if(cl) cl.style.display=(usd>0||esperaUsd)?'':'none';
   const el=document.getElementById('ofi-calc-'+id); if(!el) return;
   if(vu>ars){ el.innerHTML='<b style="color:#b91c1c">⚠️ El vuelto es más grande que lo que entregó</b>'; return; }
   const neto=ars-vu;
-  el.innerHTML=(neto||usd)?`Queda en la caja: <b>${ofiMontoTxt(neto,usd)}</b>`:'';
+  let h=(neto||usd)?`Queda en la caja: <b>${ofiMontoTxt(neto,usd)}</b>`:'';
+  // Pagó en pesos un cobro que estaba anotado en dólares
+  if(esperaUsd && neto>0 && !usd){
+    h+= cot>0
+      ? `<div style="margin-top:4px;color:#15803d">Son <b>USD ${(neto/cot).toFixed(2).replace(/\.00$/,'')}</b> a $${fmt(cot)} · se esperaban USD ${fmt(r.monto_usd)}</div>`
+      : `<div style="margin-top:4px;color:#b45309"><b>⚠️ Poné a qué cotización se tomó el dólar</b> (este cobro era de USD ${fmt(r.monto_usd)} y pagó en pesos)</div>`;
+  }
+  el.innerHTML=h;
 }
 async function ofiRecibido(id){
   const r=ofiFilas.find(x=>x.id===id); if(!r) return;
@@ -10679,7 +10691,10 @@ async function ofiRecibido(id){
   if(vu>ars){ toast('El vuelto no puede ser mayor que lo que entregó','err'); return; }
   if(!(ars-vu) && !usd){ toast('Poné cuánto entregó','err'); return; }
   if(usd>0 && !cot){ toast('Falta la cotización del dólar','err'); return; }
-  if(!confirm(`${r.cliente_nombre}\n\nQueda en la caja: ${ofiMontoTxt(ars-vu,usd)}${vu?`\n(entregó ${ofi$(ars)}, vuelto ${ofi$(vu)})`:''}\n\n¿Confirmás que lo recibiste?`)) return;
+  const esperaUsd=(parseFloat(r.monto_usd)||0)>0;
+  if(esperaUsd && !usd && !cot){ toast('Este cobro era en dólares y pagó en pesos: poné a qué cotización se tomó','err'); return; }
+  const equiv=(esperaUsd&&!usd&&cot>0)?`\nEquivale a USD ${((ars-vu)/cot).toFixed(2).replace(/\.00$/,'')} a $${fmt(cot)}`:'';
+  if(!confirm(`${r.cliente_nombre}\n\nQueda en la caja: ${ofiMontoTxt(ars-vu,usd)}${equiv}${vu?`\n(entregó ${ofi$(ars)}, vuelto ${ofi$(vu)})`:''}\n\n¿Confirmás que lo recibiste?`)) return;
   const b=document.getElementById('ofi-ok-'+id); if(b){ b.disabled=true; b.textContent='Guardando…'; }
   const {error}=await SB.rpc('oficina_marcar_recibido',{p_id:id,p_recibido_ars:ars||null,p_recibido_usd:usd||null,p_vuelto_ars:vu||null,p_cotizacion:usd>0?cot:null});
   if(error){ toast('No se guardó: '+(error.message||'revisá internet'),'err'); if(b){ b.disabled=false; b.textContent='✅ Recibido'; } return; }
@@ -10750,12 +10765,27 @@ function ofiFichaHtml(clienteId){
 
 /* ───────── MODAL "PASA A PAGAR" ───────── */
 let ofiModalCli=null; // {id, nombre, gestor}
-function ofiAbrirModal(cli){
+let ofiEditId=null;
+function ofiAbrirModal(cli, cobro){
   ofiModalCli=cli||null;
+  ofiEditId=cobro?cobro.id:null;
   ['ofi-m-trae','ofi-m-concepto','ofi-m-ars','ofi-m-usd','ofi-m-nota'].forEach(i=>{const e=document.getElementById(i); if(e) e.value='';});
-  document.getElementById('ofi-m-fecha').value=ofiHoyISO();
+  document.getElementById('ofi-m-fecha').value=cobro?(cobro.fecha_esperada||ofiHoyISO()):ofiHoyISO();
+  if(cobro){
+    const v=(i,val)=>{const e=document.getElementById(i); if(e) e.value=(val==null?'':val);};
+    v('ofi-m-concepto',cobro.concepto); v('ofi-m-ars',cobro.monto_ars); v('ofi-m-usd',cobro.monto_usd);
+    v('ofi-m-trae',cobro.quien_trae);   v('ofi-m-nota',cobro.nota);
+  }
+  const b=document.getElementById('ofi-m-ok');
+  if(b) b.textContent=cobro?'💾 Guardar cambios':'Avisar a la oficina';
   ofiPintarCliModal();
   document.getElementById('ofi-modal').style.display='flex';
+}
+// Corregir un cobro que se cargó con el monto o el concepto equivocado
+function ofiEditarCobro(id){
+  const o=(ofiEquipo||[]).find(x=>x.id===id); if(!o) return;
+  if(o.estado==='recibido'){ toast('Este ya fue cobrado. Si el monto quedó mal, corregilo en el ingreso de la planilla','err'); return; }
+  ofiAbrirModal({id:o.cliente_id, nombre:o.cliente_nombre, gestor:o.gestor, fijo:true}, o);
 }
 function ofiPintarCliModal(){
   const box=document.getElementById('ofi-m-cli');
@@ -10787,7 +10817,7 @@ function ofiElegirCli(id){
   ofiModalCli={id:c.id, nombre:c.nombre||c.ficha_nombre||'', gestor:c.gestor||''};
   ofiPintarCliModal();
 }
-function ofiCerrarModal(){ document.getElementById('ofi-modal').style.display='none'; }
+function ofiCerrarModal(){ document.getElementById('ofi-modal').style.display='none'; ofiEditId=null; }
 function ofiNuevoDesdeFicha(){
   if(!modC) return;
   ofiAbrirModal({id:modC.id, nombre:modC.nombre||modC.ficha_nombre||'', gestor:modC.gestor||'', fijo:true});
@@ -10800,9 +10830,30 @@ async function ofiGuardarNuevo(){
   const ars=parseFloat(document.getElementById('ofi-m-ars').value)||null;
   const usd=parseFloat(document.getElementById('ofi-m-usd').value)||null;
   if(!fecha){ toast('Poné el día que viene','err'); return; }
-  if(fecha<ofiHoyISO()){ toast('La fecha ya pasó','err'); return; }
+  if(fecha<ofiHoyISO() && !ofiEditId){ toast('La fecha ya pasó','err'); return; }
   if(!concepto){ toast('Poné qué paga (ej: resto acta it)','err'); return; }
   if(!ars && !usd){ toast('Poné cuánto trae (pesos o dólares)','err'); return; }
+
+  // Modo corrección: se cambia el cobro que ya estaba anotado
+  if(ofiEditId){
+    const bb=document.getElementById('ofi-m-ok'); bb.disabled=true;
+    const {error}=await SB.from('cobros_oficina').update({
+      fecha_esperada:fecha, concepto, monto_ars:ars, monto_usd:usd,
+      quien_trae:document.getElementById('ofi-m-trae').value.trim()||null,
+      nota:document.getElementById('ofi-m-nota').value.trim()||null,
+      estado:'esperado', recibido_por:null, recibido_at:null,
+      recibido_ars:null, recibido_usd:null, vuelto_ars:null, cotizacion:null,
+      cargado_at:null, cargado_por:null
+    }).eq('id',ofiEditId);
+    bb.disabled=false;
+    if(error){ toast('No se guardó: '+error.message,'err'); return; }
+    toast('✏️ Cobro corregido','ok');
+    ofiCerrarModal(); ofiEditId=null;
+    loadOficinaEquipo(); if(modC) ofiCargarFicha(modC.id);
+    try{ ofiChequearAvisos(); }catch(e){}
+    return;
+  }
+
   const b=document.getElementById('ofi-m-ok'); b.disabled=true;
   const {error}=await SB.from('cobros_oficina').insert({
     cliente_id:ofiModalCli.id, fecha_esperada:fecha, concepto, monto_ars:ars, monto_usd:usd,
@@ -10894,11 +10945,14 @@ function renderOficinaEquipo(){
       <td style="${td}">${escH(o.concepto)}</td>
       <td style="${td};white-space:nowrap;font-weight:700">${ofiMontoTxt(o.monto_ars,o.monto_usd)}</td>
       <td style="${td};color:#64748b">${escH(o.quien_trae||'')}${o.nota?` · 📝 ${escH(o.nota)}`:''}</td>
-      <td style="${td};white-space:nowrap">${ofiBadge(o.estado)}${o.estado==='recibido'?`<div style="font-size:10.5px;color:#15803d;margin-top:2px">${ofiMontoTxt((o.recibido_ars||0)-(o.vuelto_ars||0),o.recibido_usd)}</div>${o.recibido_por?`<div style="font-size:10px;color:#94a3b8">lo recibió ${escH(o.recibido_por)}</div>`:''}`:''}</td>
+      <td style="${td};white-space:nowrap">${ofiBadge(o.estado)}${o.estado==='recibido'?`<div style="font-size:10.5px;color:#15803d;margin-top:2px">${ofiMontoTxt((o.recibido_ars||0)-(o.vuelto_ars||0),o.recibido_usd)}</div>${(o.cotizacion&&!o.recibido_usd&&o.monto_usd)?`<div style="font-size:10px;font-weight:700;color:#0369a1">pagó en pesos · USD ${fmt(o.monto_usd)} a $${fmt(o.cotizacion)}</div>`:''}${(o.cotizacion&&o.recibido_usd)?`<div style="font-size:10px;color:#94a3b8">cotiz. $${fmt(o.cotizacion)}</div>`:''}${o.recibido_por?`<div style="font-size:10px;color:#94a3b8">lo recibió ${escH(o.recibido_por)}</div>`:''}`:''}</td>
       <td style="${td};white-space:nowrap">${
         o.estado==='esperado'
           ? `<button onclick="ofiRecibidoGestora('${o.id}')" style="padding:4px 10px;border:none;border-radius:6px;background:#dcfce7;color:#15803d;font-size:11px;font-weight:700;cursor:pointer">✅ Ya pagó</button>
+             <button onclick="ofiEditarCobro('${o.id}')" title="Corregir el monto o el concepto" style="padding:3px 7px;border:none;border-radius:6px;background:#e0e7ff;color:#3730a3;font-size:11px;cursor:pointer;margin-left:4px">✏️</button>
              <button onclick="ofiNoVino('${o.id}',true)" style="padding:3px 8px;border:none;border-radius:6px;background:#f1f5f9;color:#64748b;font-size:11px;cursor:pointer;margin-left:4px">No viene</button>`
+        : o.estado==='no vino'
+          ? `<button onclick="ofiEditarCobro('${o.id}')" style="padding:4px 10px;border:none;border-radius:6px;background:#e0e7ff;color:#3730a3;font-size:11px;font-weight:700;cursor:pointer">✏️ Corregir y reactivar</button>`
         : o.estado==='recibido' && !o.cargado_at
           ? `<div style="font-size:10px;font-weight:800;color:#b45309;background:#fef3c7;border-radius:5px;padding:3px 6px;margin-bottom:4px;white-space:normal;max-width:150px">⚠️ FALTA CARGARLO EN INGRESOS</div>
              <button onclick="ofiYaLoCargue('${o.id}')" style="padding:4px 10px;border:none;border-radius:6px;background:var(--vd);color:#fff;font-size:11px;font-weight:700;cursor:pointer">Ya lo cargué</button>`
