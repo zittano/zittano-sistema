@@ -107,7 +107,10 @@ textarea{resize:vertical;}
 /* Sidebar lateral — Gastos, SOPs, Precios, Seguimiento */
 .sidebar{position:fixed;left:0;top:0;bottom:0;width:78px;background:var(--wh);border-right:1px solid var(--bo);z-index:90;display:flex;flex-direction:column;align-items:center;padding-top:92px;gap:6px;overflow-y:auto;}
 .sb-btn{width:62px;padding:10px 4px;border:none;background:transparent;border-radius:12px;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:5px;font-size:11.5px;font-weight:600;color:var(--gr);transition:all .15s;}
-.sb-btn .sb-ico{font-size:18px;line-height:1;width:36px;height:36px;border-radius:11px;display:flex;align-items:center;justify-content:center;transition:all .18s;}
+.sb-btn .sb-ico{font-size:18px;line-height:1;width:36px;height:36px;border-radius:11px;display:flex;align-items:center;justify-content:center;transition:all .18s;position:relative;}
+/* Circulito rojo cuando alguien pasó a pagar y todavía no se cargó el ingreso */
+.sb-aviso{position:absolute;top:-4px;right:-4px;min-width:19px;height:19px;padding:0 5px;border-radius:10px;background:#dc2626;color:#fff;font-size:11px;font-weight:800;line-height:19px;text-align:center;box-shadow:0 0 0 2px #fff;animation:lat 1.6s ease-in-out infinite;}
+@keyframes lat{0%,100%{transform:scale(1)}50%{transform:scale(1.14)}}
 .sb-btn:hover{color:var(--grd);}
 .sb-btn:hover .sb-ico{transform:translateY(-2px);}
 .sb-btn[data-c="ro"] .sb-ico{background:var(--rol);}
@@ -2812,6 +2815,7 @@ function initApp(){
   setTimeout(()=>{loadPreguntas();},1500);
   if(curG==='Yesi') setTimeout(()=>showTab('leads',document.getElementById('htab-leads')),300);
   if(!window.__pregInt) window.__pregInt=setInterval(()=>{if(document.visibilityState==='visible')loadPreguntas();},120000);
+  if(curG!=='Yesi') setTimeout(()=>{try{ofiArrancarAvisos();}catch(e){}},2000);
   // Show gestor filter only for Belén (admin)
   if(curG==='Belén'){
     const gf=document.getElementById('db-g');
@@ -10719,6 +10723,7 @@ async function ofiYaLoCargue(id){
   if(error){ toast('No se guardó: '+(error.message||'revisá internet'),'err'); return; }
   toast('✓ Listo','ok');
   loadOficinaEquipo(); if(modC) ofiCargarFicha(modC.id);
+  try{ ofiChequearAvisos(); }catch(e){}
 }
 
 /* ───────── FICHA DEL CLIENTE ───────── */
@@ -10812,6 +10817,44 @@ async function ofiGuardarNuevo(){
   ofiCerrarModal();
   ofiCargarFicha(ofiModalCli.id);
   if(document.getElementById('view-oficina').classList.contains('on')) loadOficinaEquipo();
+}
+
+/* ───────── AVISO DE COBROS EN OFICINA ─────────
+   Como ya no está el grupo de WhatsApp, si nadie mira la pestaña el cliente
+   se queda esperando el recibo (sobre todo cuando lo trae una moto). Por eso
+   el botón 🏢 Oficina muestra un circulito rojo con cuántos pasaron a pagar
+   y todavía no se cargaron, y salta un aviso apenas entra uno nuevo. */
+let ofiAvisoVistos=null;
+async function ofiChequearAvisos(){
+  const btn=document.getElementById('sb-oficina'); if(!btn||!SB||!curG) return;
+  const ico=btn.querySelector('.sb-ico'); if(!ico) return;
+  const {data,error}=await SB.from('cobros_oficina')
+    .select('id,cliente_nombre,recibido_ars,recibido_usd,vuelto_ars')
+    .eq('estado','recibido').is('cargado_at',null);
+  if(error) return;
+  const l=data||[];
+  const viejo=ico.querySelector('.sb-aviso'); if(viejo) viejo.remove();
+  if(l.length){
+    const b=document.createElement('span');
+    b.className='sb-aviso'; b.textContent=l.length>9?'9+':String(l.length);
+    b.title=l.length+' cobro(s) de oficina sin cargar en Ingresos';
+    ico.appendChild(b);
+  }
+  // Avisar solo por los que son nuevos desde la última vez que miramos
+  if(ofiAvisoVistos!==null){
+    const nuevos=l.filter(o=>!ofiAvisoVistos.has(o.id));
+    nuevos.slice(0,3).forEach(o=>{
+      toast('💰 '+o.cliente_nombre+' pasó a pagar: '+ofiMontoTxt((o.recibido_ars||0)-(o.vuelto_ars||0),o.recibido_usd)+' · cargalo en Ingresos','ok');
+    });
+    if(nuevos.length>3) toast('💰 y '+(nuevos.length-3)+' cobro(s) más en la oficina','ok');
+  }
+  ofiAvisoVistos=new Set(l.map(o=>o.id));
+}
+// Arranca al entrar y repite cada minuto mientras esté abierto el sistema
+function ofiArrancarAvisos(){
+  if(window.__ofiAvisoTimer) return;
+  ofiChequearAvisos();
+  window.__ofiAvisoTimer=setInterval(ofiChequearAvisos,60000);
 }
 
 /* ───────── PESTAÑA 🏢 OFICINA (equipo) ───────── */
