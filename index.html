@@ -10781,6 +10781,18 @@ function ofiAbrirModal(cli, cobro){
   ofiPintarCliModal();
   document.getElementById('ofi-modal').style.display='flex';
 }
+// Borrar un cobro cargado por error. La base guarda primero la copia entera
+// en la Papelera, así se puede recuperar; solo lo borra quien lo anotó o Belu.
+async function ofiBorrarCobro(id){
+  const o=(ofiEquipo||[]).find(x=>x.id===id); if(!o) return;
+  if(!confirm(`¿Borrar este cobro?\n\n${o.cliente_nombre}\n${o.concepto}\n${ofiMontoTxt(o.monto_ars,o.monto_usd)}\n\nQueda guardado en la Papelera por si lo necesitás recuperar.`)) return;
+  const {error}=await SB.rpc('oficina_borrar_cobro',{p_id:id});
+  if(error){ toast('No se pudo borrar: '+(error.message||'revisá internet'),'err'); return; }
+  toast('🗑 Borrado (quedó en la Papelera)','ok');
+  loadOficinaEquipo(); if(modC) ofiCargarFicha(modC.id);
+  try{ ofiChequearAvisos(); }catch(e){}
+}
+
 // Corregir un cobro que se cargó con el monto o el concepto equivocado
 function ofiEditarCobro(id){
   const o=(ofiEquipo||[]).find(x=>x.id===id); if(!o) return;
@@ -10950,9 +10962,11 @@ function renderOficinaEquipo(){
         o.estado==='esperado'
           ? `<button onclick="ofiRecibidoGestora('${o.id}')" style="padding:4px 10px;border:none;border-radius:6px;background:#dcfce7;color:#15803d;font-size:11px;font-weight:700;cursor:pointer">✅ Ya pagó</button>
              <button onclick="ofiEditarCobro('${o.id}')" title="Corregir el monto o el concepto" style="padding:3px 7px;border:none;border-radius:6px;background:#e0e7ff;color:#3730a3;font-size:11px;cursor:pointer;margin-left:4px">✏️</button>
-             <button onclick="ofiNoVino('${o.id}',true)" style="padding:3px 8px;border:none;border-radius:6px;background:#f1f5f9;color:#64748b;font-size:11px;cursor:pointer;margin-left:4px">No viene</button>`
+             <button onclick="ofiNoVino('${o.id}',true)" style="padding:3px 8px;border:none;border-radius:6px;background:#f1f5f9;color:#64748b;font-size:11px;cursor:pointer;margin-left:4px">No viene</button>
+             <button onclick="ofiBorrarCobro('${o.id}')" title="Borrar este cobro (va a la Papelera)" style="padding:3px 7px;border:none;border-radius:6px;background:#fee2e2;color:#b91c1c;font-size:11px;cursor:pointer;margin-left:4px">🗑</button>`
         : o.estado==='no vino'
-          ? `<button onclick="ofiEditarCobro('${o.id}')" style="padding:4px 10px;border:none;border-radius:6px;background:#e0e7ff;color:#3730a3;font-size:11px;font-weight:700;cursor:pointer">✏️ Corregir y reactivar</button>`
+          ? `<button onclick="ofiEditarCobro('${o.id}')" style="padding:4px 10px;border:none;border-radius:6px;background:#e0e7ff;color:#3730a3;font-size:11px;font-weight:700;cursor:pointer">✏️ Corregir y reactivar</button>
+             <button onclick="ofiBorrarCobro('${o.id}')" title="Borrar este cobro (va a la Papelera)" style="padding:3px 7px;border:none;border-radius:6px;background:#fee2e2;color:#b91c1c;font-size:11px;cursor:pointer;margin-left:4px">🗑</button>`
         : o.estado==='recibido' && !o.cargado_at
           ? `<div style="font-size:10px;font-weight:800;color:#b45309;background:#fef3c7;border-radius:5px;padding:3px 6px;margin-bottom:4px;white-space:normal;max-width:150px">⚠️ FALTA CARGARLO EN INGRESOS</div>
              <button onclick="ofiYaLoCargue('${o.id}')" style="padding:4px 10px;border:none;border-radius:6px;background:var(--vd);color:#fff;font-size:11px;font-weight:700;cursor:pointer">Ya lo cargué</button>`
