@@ -1340,9 +1340,10 @@ body{background:var(--bg);}
 <div class="vbody">
   <div style="margin-bottom:16px">
     <div class="dbtitle" style="margin-bottom:4px;color:var(--vd)">🏢 Cobros en oficina</div>
-    <div style="font-size:13px;color:#94a3b8;max-width:720px">Quién pasa a pagar y cuándo. Reemplaza el grupo de WhatsApp: Moni lo ve en su pantalla y, cuando toca “Recibido”, el ingreso se carga solo y queda vinculado a la ficha.</div>
+    <div style="font-size:13px;color:#94a3b8;max-width:720px">Quién pasa a pagar y cuándo. Reemplaza el grupo de WhatsApp: Moni lo ve en su pantalla y marca “Recibido” cuando el cliente pasó. <b style="color:#b45309">El ingreso no se carga solo</b> — acá cotejás quién pagó y lo cargás vos en la planilla.</div>
     <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-top:12px">
       <select class="fsel" id="ofi-ver" onchange="renderOficinaEquipo()">
+        <option value="porcargar">⚠️ Pagaron y falta cargarlos</option>
         <option value="pendientes">Esperados (hoy y próximos)</option>
         <option value="hoy">Solo hoy</option>
         <option value="todos">Todos (también recibidos y no vino)</option>
@@ -10516,9 +10517,12 @@ function renderCalientes(){
    · Sofi / Male / Belu cargan "Pasa a pagar" desde la ficha (o eligiendo
      el cliente de la base en la pestaña 🏢 Oficina). Nunca texto libre.
    · Moni (rol "oficina") entra y ve SOLO la lista del día. Al tocar
-     "Recibido" la base crea el ingreso (Efectivo oficina) vinculado al
-     cliente y lo engancha al cobro. Todo eso lo hace Supabase
-     (oficina_marcar_recibido), así Moni no necesita ver clientes ni ingresos.
+     "Recibido" deja registrado que la plata llegó (cuánto, vuelto,
+     cotización) y nada más. NO crea el ingreso: eso lo carga la gestora
+     a mano en la planilla. Lo maneja Supabase (oficina_marcar_recibido),
+     así Moni no necesita ver clientes ni ingresos. La gestora ve el cobro
+     como "Recibido" con el monto en la pestaña 🏢 Oficina, y con eso lo
+     carga en la planilla.
    · Permisos: cada gestora ve los cobros de sus clientes; Belén ve todo.
    ══════════════════════════════════════════════════════════════════ */
 function ofiHoyISO(){ const d=new Date(); return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'); }
@@ -10616,7 +10620,7 @@ async function ofiRecibido(id){
   const b=document.getElementById('ofi-ok-'+id); if(b){ b.disabled=true; b.textContent='Guardando…'; }
   const {error}=await SB.rpc('oficina_marcar_recibido',{p_id:id,p_recibido_ars:ars||null,p_recibido_usd:usd||null,p_vuelto_ars:vu||null,p_cotizacion:usd>0?cot:null});
   if(error){ toast('No se guardó: '+(error.message||'revisá internet'),'err'); if(b){ b.disabled=false; b.textContent='✅ Recibido'; } return; }
-  toast('✅ Recibido y cargado en Ingresos','ok');
+  toast('✅ Recibido. La gestora lo carga en Ingresos','ok');
   ofiCargar();
 }
 async function ofiNoVino(id, noVino){
@@ -10629,6 +10633,33 @@ async function ofiNoVino(id, noVino){
   if(error){ toast('No se guardó: '+(error.message||'revisá internet'),'err'); return; }
   if(enOficina) ofiCargar();
   else { loadOficinaEquipo(); if(modC) ofiCargarFicha(modC.id); }
+}
+
+// La gestora marca que el cliente ya pagó, sin depender de Moni (por ejemplo
+// si lo recibió ella misma, o si Moni no estaba). Actualiza directo la tabla:
+// los permisos los controla Supabase, cada una solo puede tocar sus cobros.
+async function ofiRecibidoGestora(id){
+  const o=(ofiEquipo||[]).find(x=>x.id===id); if(!o) return;
+  const esperado=ofiMontoTxt(o.monto_ars,o.monto_usd);
+  if(!confirm(`${o.cliente_nombre}\n${o.concepto}\nEsperábamos: ${esperado}\n\n¿Confirmás que ya pagó?\n\nDespués lo cargás vos en Ingresos.`)) return;
+  const {error}=await SB.from('cobros_oficina')
+    .update({estado:'recibido',recibido_por:curG,recibido_at:new Date().toISOString()})
+    .eq('id',id).eq('estado','esperado');
+  if(error){ toast('No se guardó: '+(error.message||'revisá internet'),'err'); return; }
+  toast('✅ Marcado como pagado. Ahora cargalo en Ingresos','ok');
+  loadOficinaEquipo(); if(modC) ofiCargarFicha(modC.id);
+}
+
+// Tilda que este cobro ya quedó cargado en la planilla, para sacarlo de
+// "Pagaron y falta cargarlos".
+async function ofiYaLoCargue(id){
+  const o=(ofiEquipo||[]).find(x=>x.id===id); if(!o) return;
+  if(!confirm(`${o.cliente_nombre}\n\n¿Ya lo cargaste en Ingresos?\n\nSe saca de la lista de pendientes por cargar.`)) return;
+  const {error}=await SB.from('cobros_oficina')
+    .update({cargado_at:new Date().toISOString(),cargado_por:curG}).eq('id',id);
+  if(error){ toast('No se guardó: '+(error.message||'revisá internet'),'err'); return; }
+  toast('✓ Listo','ok');
+  loadOficinaEquipo(); if(modC) ofiCargarFicha(modC.id);
 }
 
 /* ───────── FICHA DEL CLIENTE ───────── */
@@ -10737,12 +10768,18 @@ async function loadOficinaEquipo(){
 }
 function renderOficinaEquipo(){
   const box=document.getElementById('ofi-eq-body'); if(!box) return;
-  const ver=(document.getElementById('ofi-ver')||{}).value||'pendientes', hoy=ofiHoyISO();
+  const ver=(document.getElementById('ofi-ver')||{}).value||'porcargar', hoy=ofiHoyISO();
   let l=ofiEquipo;
+  // "Pagaron y falta cargarlos": los que ya pagaron pero todavía nadie pasó a la planilla
+  if(ver==='porcargar') l=[...l].filter(o=>o.estado==='recibido'&&!o.cargado_at).reverse();
   if(ver==='pendientes') l=l.filter(o=>o.estado==='esperado');
   if(ver==='hoy') l=l.filter(o=>o.fecha_esperada===hoy);
   if(ver==='todos') l=[...l].reverse();
-  if(!l.length){ box.innerHTML='<div style="padding:30px;text-align:center;color:#94a3b8">No hay nadie anotado.</div>'; return; }
+  if(!l.length){
+    box.innerHTML='<div style="padding:30px;text-align:center;color:#94a3b8">'
+      +(ver==='porcargar'?'✓ No queda ningún pago de oficina sin cargar.':'No hay nadie anotado.')+'</div>';
+    return;
+  }
   const grupos={}; l.forEach(o=>{ (grupos[o.fecha_esperada]=grupos[o.fecha_esperada]||[]).push(o); });
   const td='padding:8px 8px;border-bottom:1px solid var(--grl);font-size:12.5px;vertical-align:middle';
   box.innerHTML=Object.keys(grupos).map(f=>{
@@ -10755,8 +10792,18 @@ function renderOficinaEquipo(){
       <td style="${td}">${escH(o.concepto)}</td>
       <td style="${td};white-space:nowrap;font-weight:700">${ofiMontoTxt(o.monto_ars,o.monto_usd)}</td>
       <td style="${td};color:#64748b">${escH(o.quien_trae||'')}${o.nota?` · 📝 ${escH(o.nota)}`:''}</td>
-      <td style="${td};white-space:nowrap">${ofiBadge(o.estado)}${o.estado==='recibido'?`<div style="font-size:10.5px;color:#15803d;margin-top:2px">${ofiMontoTxt((o.recibido_ars||0)-(o.vuelto_ars||0),o.recibido_usd)}</div>`:''}</td>
-      <td style="${td}">${o.estado==='esperado'?`<button onclick="ofiNoVino('${o.id}',true)" style="padding:3px 8px;border:none;border-radius:6px;background:#f1f5f9;color:#64748b;font-size:11px;cursor:pointer">No viene</button>`:''}</td>
+      <td style="${td};white-space:nowrap">${ofiBadge(o.estado)}${o.estado==='recibido'?`<div style="font-size:10.5px;color:#15803d;margin-top:2px">${ofiMontoTxt((o.recibido_ars||0)-(o.vuelto_ars||0),o.recibido_usd)}</div>${o.recibido_por?`<div style="font-size:10px;color:#94a3b8">lo recibió ${escH(o.recibido_por)}</div>`:''}`:''}</td>
+      <td style="${td};white-space:nowrap">${
+        o.estado==='esperado'
+          ? `<button onclick="ofiRecibidoGestora('${o.id}')" style="padding:4px 10px;border:none;border-radius:6px;background:#dcfce7;color:#15803d;font-size:11px;font-weight:700;cursor:pointer">✅ Ya pagó</button>
+             <button onclick="ofiNoVino('${o.id}',true)" style="padding:3px 8px;border:none;border-radius:6px;background:#f1f5f9;color:#64748b;font-size:11px;cursor:pointer;margin-left:4px">No viene</button>`
+        : o.estado==='recibido' && !o.cargado_at
+          ? `<div style="font-size:10px;font-weight:800;color:#b45309;background:#fef3c7;border-radius:5px;padding:3px 6px;margin-bottom:4px;white-space:normal;max-width:150px">⚠️ FALTA CARGARLO EN INGRESOS</div>
+             <button onclick="ofiYaLoCargue('${o.id}')" style="padding:4px 10px;border:none;border-radius:6px;background:var(--vd);color:#fff;font-size:11px;font-weight:700;cursor:pointer">Ya lo cargué</button>`
+        : o.estado==='recibido'
+          ? `<span style="font-size:11px;color:#15803d;font-weight:700">✓ Cargado</span>${o.cargado_por?`<div style="font-size:10px;color:#94a3b8">${escH(o.cargado_por)}</div>`:''}`
+          : ''
+      }</td>
     </tr>`).join('')}</tbody></table></div></div>`;
   }).join('');
 }
