@@ -4245,6 +4245,44 @@ function fmtUnit(v){
   return (String(v).toUpperCase().includes('USD')?'USD ':'$')+fmt(n);
 }
 
+// Busca si la persona YA tiene ficha, antes de crear una nueva.
+// El duplicado clásico: se crea una ficha para cobrar la consulta (desde
+// Ingresos) y después otra al guardar el presupuesto de la misma persona.
+// Mira primero el DNI, después el celular y al final el nombre.
+async function fichaYaExistente(nombre, dni, cel){
+  await asegurarClientes();
+  const num = t => String(t||'').replace(/\D/g,'');
+  const dn = num(dni), ce = num(cel);
+  if (dn.length >= 7){
+    const porDni = (allC||[]).filter(c => num(c.dni) === dn);
+    if (porDni.length) return porDni;
+  }
+  if (ce.length >= 8){
+    const porCel = (allC||[]).filter(c => { const n=num(c.celular); return n.length>=8 && n.slice(-8) === ce.slice(-8); });
+    if (porCel.length) return porCel;
+  }
+  return (typeof fichasProbables === 'function') ? fichasProbables(nombre) : [];
+}
+
+// Cuando se reusa una ficha que ya existía, lo que ya tenía cargado no se pisa:
+// las notas, las etiquetas, la documentación y los pagos quedan como estaban.
+function conservarDeFichaVieja(rec, vieja){
+  const vacio = v => v===null || v===undefined || v==='' || v==='—' ||
+    (Array.isArray(v) && !v.length) || (typeof v==='object' && !Array.isArray(v) && !Object.keys(v).length);
+  ['dni','mail','celular','domicilio','consulado','ascendiente','parentesco','nacimiento',
+   'comuna','casado','padres','objetivo'].forEach(k=>{ if(vacio(rec[k])) rec[k]=vieja[k]; });
+  // La ficha nació el día que la crearon, no hoy: se respeta la fecha original
+  if(!vacio(vieja.fecha)) rec.fecha = vieja.fecha;
+  ['tags','notas_internas','documentacion','doc_secciones','aire_datos','pagos_manual'].forEach(k=>{
+    if(vacio(rec[k]) && !vacio(vieja[k])) rec[k]=vieja[k];
+  });
+  if ((vieja.estado||'') === 'Finalizado') rec.estado = vieja.estado;
+  ['portal_codigo','fecha_turno','ultimo_contacto','fecha_concluido','ultima_actividad'].forEach(k=>{
+    if(vacio(rec[k]) && !vacio(vieja[k])) rec[k]=vieja[k];
+  });
+  return rec;
+}
+
 // SAVE
 async function saveClient(){
   const nom=[g('e-nom'),g('e-ape')].filter(Boolean).join(' ');
@@ -4253,6 +4291,26 @@ async function saveClient(){
   if(!g('e-cel')){toast('📱 Falta el celular del cliente: es obligatorio para guardar','err');const ce=document.getElementById('e-cel');if(ce){ce.removeAttribute('readonly');ce.focus();ce.style.borderColor='#CE2B37';ce.style.boxShadow='0 0 0 3px rgba(206,43,55,.15)';setTimeout(()=>{ce.style.borderColor='';ce.style.boxShadow='';},4000);}return;}
   const btn=document.getElementById('btn-save');
   btn.disabled=true;btn.textContent='Guardando...';setSY('sp','Guardando...');
+
+  // Si es ficha nueva, avisar si esta persona ya tiene una (consulta vs presupuesto)
+  let fichaVieja=null;
+  if(!curId){
+    let ya=[];
+    try{ ya=await fichaYaExistente(nom, g('e-dni'), g('e-cel')); }catch(e){ ya=[]; }
+    if(ya.length===1){
+      const c=ya[0];
+      const nIng=(typeof ingresosData!=='undefined'?ingresosData:[]).filter(i=>i.cliente_id===c.id).length;
+      if(confirm(`⚠️ ${c.nombre} ya tiene una ficha`
+        +`\n\nLa creó ${c.gestor||'alguien del equipo'} el ${c.fecha||'—'}`
+        +(nIng?`\nTiene ${nIng} ingreso${nIng>1?'s':''} cargado${nIng>1?'s':''}`:'')
+        +`\n\nACEPTAR  →  completo ESA ficha con este presupuesto (no se duplica)`
+        +`\nCANCELAR →  creo una ficha nueva aparte`)){
+        curId=c.id; fichaVieja=c;
+      }
+    } else if(ya.length>1){
+      toast(`⚠️ Ojo: hay ${ya.length} fichas de ${nom}. Revisalas en la Base de Clientes`,'err');
+    }
+  }
   const tipoSel=g('e-tipo');
   const rec={
     id:curId||(crypto.randomUUID?crypto.randomUUID():('new-'+Date.now()+'-'+Math.random().toString(36).slice(2))),fecha:fmtD(g('e-fec')),nombre:nom,
@@ -4266,6 +4324,7 @@ async function saveClient(){
     doc_secciones:{},documentacion:{},aire_datos:{},pagos_manual:[],
   };
   curId=rec.id;
+  if(fichaVieja) conservarDeFichaVieja(rec, fichaVieja);
   const{error}=await SB.from(TB).upsert(rec,{onConflict:'id'});
   btn.disabled=false;btn.textContent='💾  Guardar en base de clientes';
   if(error){
