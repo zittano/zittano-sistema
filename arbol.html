@@ -120,6 +120,11 @@ input:focus,select:focus{outline:2px solid #123D30;outline-offset:1px}
   .orn i{border-top-width:1pt!important}
   .dot{border-width:1.5pt!important}
   .top img{image-rendering:auto}
+  /* El logo a color y el lienzo de la imagen para WhatsApp no se imprimen
+     NUNCA. Si una sola cosa de la página tiene color, muchos drivers pasan
+     todo el trabajo a modo color y arman el negro mezclando tóners: ahí el
+     texto sale azulado y con puntitos en vez de negro limpio. */
+  #logoColor,#cv{display:none!important;visibility:hidden!important}
 }
 </style>
 </head>
