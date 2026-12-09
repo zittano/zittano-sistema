@@ -48,7 +48,11 @@ input:focus,select:focus{outline:2px solid #123D30;outline-offset:1px}
 .cap{font-family:'Cormorant Garamond',Georgia,serif;font-style:italic;font-weight:600;font-size:20em}
 .title h2{margin:0;font-family:'Cormorant Garamond',Georgia,serif;font-style:italic;font-weight:700;font-size:60em;line-height:1}
 .orn{display:flex;align-items:center;gap:10px;margin:8em 0 4em}
-.orn i{width:70px;height:1.5px;background:#000}.orn b{width:7px;height:7px;transform:rotate(45deg);background:#000}
+/* Línea y rombo con BORDE, no con fondo: los fondos solo se imprimen si la
+   gestora tilda "Gráficos de fondo" en el diálogo, y si no lo tilda el
+   adorno desaparecía de la hoja. El borde sale siempre. */
+.orn i{width:70px;height:0;border-top:1.5px solid #000}
+.orn b{width:0;height:0;border:3.5px solid #000;transform:rotate(45deg)}
 .tree{display:flex;flex-direction:column;align-items:center;margin-top:16em}
 .p{display:flex;flex-direction:column;align-items:center;gap:3px;text-align:center}
 .dot{width:12px;height:12px;border-radius:50%;border:2px solid #000;margin:4em 0 6em}
@@ -57,9 +61,12 @@ input:focus,select:focus{outline:2px solid #123D30;outline-offset:1px}
 .data{font-size:13em;font-weight:500}
 .sp{font-family:'Cormorant Garamond',Georgia,serif;font-style:italic;font-weight:600;font-size:17em}
 .dash{width:0;height:18em;border-left:2px dashed #000}
-.dbl{display:flex;gap:3px;height:22em;margin-top:8em}.dbl i{width:2px;background:#000}
-.trip{display:flex;align-items:center;gap:14px;margin:6px 0}
-.trip svg{flex:none}
+.dbl{display:flex;gap:3px;height:22em;margin-top:8em}
+.dbl i{width:0;height:100%;border-left:2px solid #000}
+.trip{position:relative;display:flex;flex-direction:column;align-items:center;text-align:center;margin:6px 0}
+/* El barco no ocupa lugar en la fila: así el texto queda centrado en la hoja
+   y no corrido hacia la derecha como pasaba antes. */
+.trip svg{flex:none;position:absolute;left:-58px;top:50%;transform:translateY(-50%)}
 .trip .t1{font-size:12em;font-weight:700;letter-spacing:.2em;text-transform:uppercase}
 .trip .t2{font-family:'Cormorant Garamond',Georgia,serif;font-style:italic;font-weight:600;font-size:18em}
 .you{margin-top:8em;padding:5px;border:1.5px solid #000}
@@ -80,7 +87,39 @@ input:focus,select:focus{outline:2px solid #123D30;outline-offset:1px}
   .preview{position:static}
   .scaler{transform:none!important;margin:0;height:auto!important;width:auto!important}
   .sheet{box-shadow:none;background:none;width:210mm;height:297mm}
-  *{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+
+  /* ---- Que la hoja salga limpia, sin pintas ----
+     Antes acá iba print-color-adjust:exact. Esa regla le dice al driver
+     "respetá los colores tal cual", y muchas impresoras láser pasan a modo
+     foto: tramaban TODA la página con puntitos, incluso el texto negro.
+     La hoja no tiene ni un color ni un fondo, así que no hacía falta.
+     Acá forzamos negro puro sobre blanco y sacamos todo lo que un driver
+     pueda interpretar como imagen (sombras, transparencias, suavizados). */
+  .sheet, .sheet *{
+    color:#000!important;
+    background:transparent!important;
+    box-shadow:none!important;
+    text-shadow:none!important;
+    filter:none!important;
+    opacity:1!important;
+    -webkit-font-smoothing:none;
+    text-rendering:geometricPrecision;
+  }
+  .sheet *{border-color:#000!important}
+  /* OJO: el adorno del título, la línea doble y el barquito se DIBUJAN con
+     fondo negro. Si no los devolvemos acá, la regla de arriba los borra. */
+  .orn i, .orn b, .dbl i{border-color:#000!important}
+  /* Las líneas finas en px quedaban en fracciones de punto y la impresora
+     las resolvía con puntitos grises. En pt caen justo sobre el punto. */
+  .f1{border-width:1pt!important}
+  .f2{border-width:.75pt!important}
+  .you{border-width:1pt!important}
+  .you>div{border-width:.75pt!important}
+  .dash{border-left-width:1.5pt!important}
+  .dbl i{border-left-width:1.5pt!important}
+  .orn i{border-top-width:1pt!important}
+  .dot{border-width:1.5pt!important}
+  .top img{image-rendering:auto}
 }
 </style>
 </head>
@@ -101,11 +140,10 @@ input:focus,select:focus{outline:2px solid #123D30;outline-offset:1px}
 
 <div class="step">3 · El viaje</div>
 <div class="row">
-<div><label for="anioViaje">Año <span class="opc">(si lo sabés)</span></label><input type="text" id="anioViaje" value="1912" placeholder="Dejalo vacío si no figura"></div>
-<div><label for="desde">Salió de</label><input type="text" id="desde" value="Napoli" placeholder="Italia"></div>
+<div><label for="desde">Salió de</label><input type="text" id="desde" value="Italia" placeholder="Italia"></div>
 <div><label for="hasta">Llegó a</label><input type="text" id="hasta" value="Buenos Aires" placeholder="Buenos Aires"></div>
 </div>
-<p class="hint">Si el acta no dice el año ni el puerto, dejalos vacíos: la hoja va a decir simplemente <b>Italia → Buenos Aires</b>.</p>
+<p class="hint">El año del viaje no va en la hoja: casi ningún cliente lo sabe y quedaba descentrado. Si no sabés el puerto, dejá <b>Italia</b>.</p>
 <div class="row">
 <div><label for="avoGen">La persona italiana era</label><select id="avoGen"><option value="m">Hombre</option><option value="f">Mujer</option></select></div>
 </div>
@@ -248,12 +286,12 @@ function limpiarDato(s){
   return t;
 }
 
+// El año del viaje ya no se imprime: casi ningún cliente lo sabe y, cuando
+// faltaba, la franja quedaba descentrada respecto del resto de la hoja.
 function lineaViaje(){
-  const anio  = $('anioViaje').value.trim();
   const desde = $('desde').value.trim() || 'Italia';
   const hasta = $('hasta').value.trim() || 'Buenos Aires';
-  const ruta  = esc(desde) + ' → ' + esc(hasta);
-  return anio ? esc(anio) + ' · ' + ruta : ruta;
+  return esc(desde) + ' → ' + esc(hasta);
 }
 
 function renderSheet(){
@@ -333,13 +371,13 @@ $('gens').addEventListener('change', e=>{
 });
 $('gens').addEventListener('click', e=>{ const d=e.target.dataset.del; if(d!==undefined){ gens.splice(+d,1); renumerarGens(); renderForm(); changed(); } });
 $('addGen').addEventListener('click', ()=>{ const n=gens.length; gens.push({rol:armarRol(n,''), nombre:'', dato:'', con:''}); renumerarGens(); renderForm(); changed(); });
-['apellido','anioViaje','desde','hasta','cliente','anioRec'].forEach(id=>$(id).addEventListener('input',changed));
+['apellido','desde','hasta','cliente','anioRec'].forEach(id=>$(id).addEventListener('input',changed));
 ['genero','avoGen'].forEach(id=>$(id).addEventListener('change',changed));
 $('ok').addEventListener('change', unlock);
 $('print').addEventListener('click', ()=>window.print());
 $('nuevo').addEventListener('click', ()=>{
   gens=[{rol:'I · Il nonno · Italia',nombre:'',dato:'Nato a  · ',con:''},{rol:'II · Il papà',nombre:'',dato:'Nacido en Buenos Aires · ',con:''}];
-  ['apellido','anioViaje','cliente'].forEach(id=>$(id).value='');
+  ['apellido','cliente'].forEach(id=>$(id).value='');
   $('desde').value='Italia'; $('hasta').value='Buenos Aires'; $('anioRec').value=String(new Date().getFullYear());
   renderForm(); changed(); $('apellido').focus();
 });
