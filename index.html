@@ -760,6 +760,7 @@ body{background:var(--bg);}
 <div id="app">
 <div class="sidebar" id="sidebar">
   <button class="sb-btn" data-c="vd" id="sb-tablero" style="display:none" onclick="showTab('tablero',this)" title="Plata del mes, ritmo, objetivos, leads y turnos"><span class="sb-ico">📊</span>Tablero</button>
+  <button class="sb-btn" data-c="az" id="sb-mother" style="display:none" onclick="showTab('mother',this)" title="Motherboard: el contenido de la semana, qué sale cada día y qué falta"><span class="sb-ico">🎬</span>Mother</button>
   <button class="sb-btn" data-c="vd" id="sb-caja" style="display:none" onclick="showTab('caja',this)"><span class="sb-ico">🧾</span>Caja</button>
   <button class="sb-btn" data-c="am" id="sb-deben" onclick="showTab('deben',this)"><span class="sb-ico">🧮</span>Me deben</button>
   <button class="sb-btn" data-c="vd" id="sb-oficina" onclick="showTab('oficina',this)" title="Quién pasa a pagar a la oficina (reemplaza el grupo de WhatsApp)"><span class="sb-ico">🏢</span>Oficina</button>
@@ -1391,6 +1392,20 @@ body{background:var(--bg);}
     <button class="btnx" onclick="loadTablero()" style="padding:6px 12px">↻ Actualizar</button>
   </div>
   <div id="tablero-body"></div>
+</div>
+</div>
+
+<!-- VIEW MOTHERBOARD (solo Belén): contenido de la semana. Solo lee la tabla motherboard. -->
+<div class="view" id="view-mother">
+<div class="vbody">
+  <div style="margin-bottom:16px;display:flex;justify-content:space-between;align-items:flex-end;gap:12px;flex-wrap:wrap">
+    <div>
+      <div class="dbtitle" style="margin-bottom:4px;color:var(--rosa)">🎬 Motherboard</div>
+      <div style="font-size:13px;color:#94a3b8" id="mother-sub">El contenido de la semana: qué sale cada día, qué espera tu dale y qué falta grabar</div>
+    </div>
+    <button class="btnx" onclick="loadMother()" style="padding:6px 12px">↻ Actualizar</button>
+  </div>
+  <div id="mother-body"></div>
 </div>
 </div>
 
@@ -2633,6 +2648,68 @@ function tabCard(label, valor, sub, color){
     <div style="font-size:26px;font-weight:800;color:${color||'var(--grd)'};margin:4px 0;font-variant-numeric:tabular-nums">${valor}</div>
     <div style="font-size:12px;color:#64748b">${sub}</div>`);
 }
+/* ════════════════════════════════════════
+   MOTHERBOARD (solo Belén): contenido de la semana.
+   Solo lee la fila 'actual' de la tabla motherboard, que actualiza Claude
+   en la revisión de contenido de los jueves. No escribe nada.
+════════════════════════════════════════ */
+let motherFiltro = 'todo', motherData = null;
+function motherPill(txt, bg, col){ return `<span style="display:inline-block;font-size:11px;font-weight:700;padding:2px 9px;border-radius:999px;background:${bg};color:${col};white-space:nowrap">${tabEsc(txt)}</span>`; }
+function motherEstado(e){
+  const k = String(e||'').toLowerCase();
+  if(k==='programado' || k==='publicado') return motherPill(e,'var(--vdl)','#0b6b38');
+  if(k==='borrador' || k==='a rediseñar') return motherPill(e,'var(--aml)','#8a5a00');
+  if(k==='sin definir' || k==='frenado') return motherPill(e,'var(--rol)','#a61b26');
+  if(k==='tu turno') return motherPill(e,'var(--rosal)','#9A2350');
+  return motherPill(e||'Sin estado','var(--grl)','var(--gr)');
+}
+function motherSetFiltro(f){ motherFiltro = f; motherPintar(); }
+function motherPintar(){
+  const box = document.getElementById('mother-body'); if(!box || !motherData) return;
+  const d = motherData, tit = t => `<div style="font-size:15px;font-weight:800;color:var(--grd);margin:22px 0 10px">${t}</div>`;
+  const pasa = p => motherFiltro==='dale' ? ['borrador','a rediseñar'].includes(String(p.estado||'').toLowerCase()) : motherFiltro==='cm' ? p.origen==='CM' : true;
+  let h = `<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px">`
+    + tabCard('Semana', tabEsc(d.semana||''), 'del lunes al domingo', 'var(--rosa)')
+    + tabCard('Actualizado', tabEsc(d.actualizado||''), 'se actualiza cada jueves')
+    + tabCard('Próximo dale', tabEsc(d.proximo_dale||''), 'un solo dale para todo', 'var(--vd)')
+    + `</div>`;
+  const al = d.alertas||[];
+  h += tit('Mirá esto primero');
+  h += al.length ? al.map(a => { const r = a.nivel==='rojo';
+      return `<div style="display:flex;gap:10px;align-items:flex-start;background:var(--wh);border:1px solid var(--bo);border-left:4px solid ${r?'var(--ro)':'var(--am)'};border-radius:10px;padding:10px 14px;margin-bottom:8px;font-size:13.5px;color:var(--grd)">${motherPill(r?'Urgente':'Ojo', r?'var(--rol)':'var(--aml)', r?'#a61b26':'#8a5a00')}<div style="min-width:0">${tabEsc(a.texto)}</div></div>`; }).join('')
+    : `<div style="font-size:13px;color:#94a3b8">Todo en orden.</div>`;
+  h += tit('Tu equipo, paso a paso');
+  h += `<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px">` + (d.equipo||[]).map(p => {
+      const c = p.ok==='ojo' ? ['var(--rol)','#a61b26'] : p.ok==='listo' ? ['var(--vdl)','#0b6b38'] : ['var(--azl)','var(--rosa)'];
+      const link = (p.link && /^https:\/\//.test(p.link)) ? `<a href="${tabEsc(p.link)}" target="_blank" rel="noopener" style="display:inline-block;margin-top:8px;font-size:12.5px;font-weight:700;color:var(--rosa);text-decoration:none">${tabEsc(p.link_texto||'Abrir')} →</a>` : '';
+      return tabCaja(`<div style="display:flex;align-items:center;gap:10px;margin-bottom:8px"><span style="flex:none;width:30px;height:30px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:14px;background:${c[0]};color:${c[1]}">${tabEsc(p.n)}</span><div style="min-width:0"><div style="font-weight:800;color:var(--grd);font-size:14px">${tabEsc(p.nombre)}</div><div style="font-size:11.5px;color:#94a3b8">${tabEsc(p.cuando||'')}</div></div></div><div style="font-size:13px;color:#475569">${tabEsc(p.estado||'')}</div>${link}`);
+    }).join('') + `</div>`;
+  const fb = (k,t) => `<button class="btnx" onclick="motherSetFiltro('${k}')" style="padding:6px 14px;border-radius:999px;${motherFiltro===k?'background:var(--rosa);color:#fff;border-color:var(--rosa)':''}">${t}</button>`;
+  h += tit('La semana, día por día');
+  h += `<div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px">${fb('todo','Todo')}${fb('dale','Espera tu dale')}${fb('cm','De la CM')}</div>`;
+  h += `<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:12px;align-items:start">` + (d.dias||[]).map(dia => {
+      const ps = (dia.piezas||[]).filter(pasa);
+      const filas = ps.length ? ps.map(p => `<div style="display:grid;grid-template-columns:44px 1fr;gap:10px;padding:10px 0;border-top:1px solid var(--bo)${p.choque?';background:var(--rol);margin:0 -8px;padding:10px 8px;border-radius:8px':''}">
+          <div style="font-size:12.5px;font-weight:700;color:var(--gr);font-variant-numeric:tabular-nums;padding-top:1px">${tabEsc(p.hora||'')}</div>
+          <div style="min-width:0"><div style="font-size:13.5px;font-weight:600;color:var(--grd);overflow-wrap:anywhere">${tabEsc(p.titulo||'')}</div>
+          <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px">${motherPill(p.tipo||'', 'var(--azl)', 'var(--rosa)')}${motherPill(p.origen==='CM'?'De la CM':'De Claude', p.origen==='CM'?'#D8ECF8':'var(--grl)', p.origen==='CM'?'#2C5D85':'var(--gr)')}${motherEstado(p.estado)}${p.choque?motherPill('Choque de horario','var(--ro)','#fff'):''}</div></div></div>`).join('')
+        : `<div style="font-size:12.5px;color:#94a3b8;padding:10px 0;border-top:1px solid var(--bo)">Nada con este filtro.</div>`;
+      return tabCaja(`<div style="display:flex;justify-content:space-between;align-items:baseline;margin-bottom:8px"><div style="font-weight:800;font-size:15px;color:var(--rosa)">${tabEsc(dia.dia)}</div><div style="font-size:12.5px;color:#94a3b8;font-variant-numeric:tabular-nums">${tabEsc(dia.fecha||'')}</div></div>${filas}`);
+    }).join('') + `</div>`;
+  const gr = d.grabar||[];
+  h += tit('Lo que falta grabar');
+  h += tabCaja(gr.length ? gr.map((g,i) => `<div style="display:flex;justify-content:space-between;gap:12px;padding:10px 0${i?';border-top:1px solid var(--bo)':''}"><div style="min-width:0"><div style="font-size:13.5px;font-weight:700;color:var(--grd)">${tabEsc(g.que)}</div><div style="font-size:12px;color:#94a3b8">${tabEsc(g.nota||'')}</div></div><div style="flex:none;font-size:12px;font-weight:700;color:var(--rosa);text-align:right">${tabEsc(g.para||'')}</div></div>`).join('') : `<div style="font-size:13px;color:#94a3b8">No queda nada por grabar esta semana.</div>`);
+  box.innerHTML = h;
+}
+async function loadMother(){
+  const box = document.getElementById('mother-body'); if(!box) return;
+  if(curG !== 'Belén'){ box.innerHTML = ''; return; }
+  box.innerHTML = '<div style="color:#94a3b8;font-size:13px">Cargando…</div>';
+  const {data, error} = await SB.from('motherboard').select('data,updated_at').eq('id','actual').maybeSingle();
+  if(error || !data || !data.data){ box.innerHTML = '<div style="color:#94a3b8;font-size:13px">Todavía no hay datos del Motherboard. Se cargan en la revisión de contenido de los jueves.</div>'; return; }
+  motherData = data.data;
+  motherPintar();
+}
 async function loadTablero(){
   const box = document.getElementById('tablero-body');
   if(!box) return;
@@ -2825,6 +2902,8 @@ function initApp(){
     if(sbc) sbc.style.display='';
     const sbt=document.getElementById('sb-tablero');
     if(sbt) sbt.style.display='';
+    const sbm=document.getElementById('sb-mother');
+    if(sbm) sbm.style.display='';
     // Mostrar filtro de gestor en ingresos
     const igf=document.getElementById('ing-gestor');
     if(igf) igf.style.display='block';
@@ -3379,6 +3458,7 @@ function showTab(name,btn){
   }
   if(name==='caja')loadCaja();
   if(name==='tablero')loadTablero();
+  if(name==='mother')loadMother();
   if(name==='turnos')loadTurnos();
   if(name==='deben')loadDeben();
   if(name==='oficina')loadOficinaEquipo();
