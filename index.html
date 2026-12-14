@@ -2736,6 +2736,7 @@ function motherPintar(){
     ['Compartir con destinatario','Cada reel cierra con "mandáselo a tu primo…" y lleva un efecto (pase de abordar, raspa y gana…).'],
     ['Collabs con clientes','2 testimonios por mes publicados en colaboración con @zittano.'],
     ['Medir y duplicar','Cada jueves: seguidores netos y el reel ganador, para repetir lo que funciona.'],
+    ['Pauta: 1 ganador + 3 variantes','Cada conjunto de anuncios con 4: el ganador y 3 creativos distintos (testimonios o el reel ganador de la semana). Cuando una variante le gana 7 días seguidos, pasa a ser la ganadora.'],
     ['Qué deja de hacerse','Menos placas de felicitaciones e infografías cargadas: casi no suman alcance.']
   ].map((x,i) => `<div style="display:flex;gap:10px;padding:9px 0${i?';border-top:1px solid var(--bo)':''}"><span style="flex:none;color:var(--rosa);font-weight:800">${i+1}</span><div style="min-width:0"><div style="font-size:13.5px;font-weight:700;color:var(--grd)">${x[0]}</div><div style="font-size:12.5px;color:#475569">${x[1]}</div></div></div>`).join(''));
   h += tit('Recetario de prompts');
