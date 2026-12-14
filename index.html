@@ -2665,6 +2665,34 @@ function motherEstado(e){
   return motherPill(e||'Sin estado','var(--grl)','var(--gr)');
 }
 function motherSetFiltro(f){ motherFiltro = f; motherPintar(); }
+const MOTHER_RECETAS = [
+  ['Ideas que se comparten','Inspiración · paso 1','Sos estratega de redes de Zittano, gestoría de ciudadanía italiana en Buenos Aires desde 2014. Mirá los reels que más funcionaron este mes en cuentas de ciudadanía italiana (Zittano y la competencia) y en cuentas de familias italoargentinas. Dame 5 ideas de reel cortas, con alto potencial de compartir (que alguien se lo mande al primo o a la tía). Para cada una: gancho, de qué trata y por qué se compartiría. Nada de prometer resultados ni plazos.'],
+  ['Del dolor al gancho','Inspiración · paso 1','Listá los 10 dolores más grandes que siente un argentino de 30 a 60 años con papá o abuelo italiano cuando piensa en la ciudadanía (papeles perdidos, turnos imposibles, miedo a que lo estafen, la Ley 74/2025, no saber por dónde empezar). Convertí cada dolor en un gancho de hasta 10 palabras para la primera línea de un reel. Directo y provocador, sin clichés, en rioplatense.'],
+  ['Guion que se ve entero','Guiones · paso 3','Escribí un guion de reel de 30 segundos para Zittano sobre [tema]. Estructura: 1) gancho irresistible en los primeros 2 segundos; 2) historia corta y real (una familia, un acta encontrada, un pasaporte que llegó); 3) cierre que pida comentar o guardar. Marcá qué texto va en pantalla y qué se dice. Voz de Zittano: cálida, rioplatense, sin prometer certezas. Terminá con: Si es ciudadanía italiana, es Zittano.'],
+  ['Prueba social en pantalla','Guiones · paso 3','Tomá este resultado real de Zittano: [pegá el resultado, ej. familia que consiguió el pasaporte]. Escribí 5 frases cortas de hasta 10 palabras para texto en pantalla que muestren prueba social y den curiosidad. Sin nombres de clientes ni datos privados, sin montos.'],
+  ['Carrusel para guardar','Plan · paso 2','Listá 5 consejos prácticos y poco conocidos sobre [tema de ciudadanía italiana]. Cada uno de máximo 12 palabras, claro y fácil de aplicar. La idea es un carrusel de Zittano imposible de no guardar: portada con pregunta, una placa por consejo y una última placa con el llamado a escribir por WhatsApp.'],
+  ['Una pieza, tres formatos','Listo para salir · paso 5','Convertí este texto [pegá el texto] en: 1) un guion de reel de 7 segundos; 2) un carrusel de 5 placas; 3) un post estático con una frase poderosa. Adaptá el largo y el tono a cada formato, con la voz de Zittano y sin prometer resultados.']
+];
+const MOTHER_EFECTOS = [
+  ['Pase de abordar','Testimonios','Tarjeta de embarque Buenos Aires → Roma con el nombre del cliente que ya tiene su pasaporte, sobre el video del testimonio.'],
+  ['Escáner','Actas','Un acta vieja pasa por el escáner y sale traducida y lista para la carpeta.'],
+  ['Raspa y gana','Tanómetro','Raspás y aparece: ¿te corresponde la ciudadanía? Cierra con hacé el Tanómetro gratis.'],
+  ['Pedido nuevo','Ya ciudadanos','Notificación tipo app de delivery: tu pasaporte italiano está en camino. Para AIRE, pasaporte y CIE.'],
+  ['Plano de arquitecto','Educativo','El árbol de la familia dibujado como plano: abuelo → papá → vos.'],
+  ['Pizarra de tiza','Guardable','Lista escrita con tiza de lo que necesitás para arrancar.'],
+  ['Reserva','Venta','Tarjeta tipo restaurante: consulta reservada con Zittano, día y hora.'],
+  ['Etiqueta de precio','Promo','Etiqueta que se da vuelta: precios 2026 hasta el 31/12. Sin montos inventados.'],
+  ['Reseña 5 estrellas','Confianza','Solo reseñas reales de Google (4,9 ★), nunca inventadas.'],
+  ['Ruleta de premios','Sorteos','Ruleta con AIRE, pasaporte y CIE para sorteos o el pack 3x2.']
+];
+function motherCopiar(i, btn){
+  const t = MOTHER_RECETAS[i][2];
+  const ok = () => { btn.textContent = '¡Copiado!'; setTimeout(() => btn.textContent = 'Copiar prompt', 1600); };
+  try { navigator.clipboard.writeText(t).then(ok, () => { btn.textContent = 'No se pudo copiar'; }); } catch(e){ btn.textContent = 'No se pudo copiar'; }
+}
+function motherAcordeon(lista, conBoton){
+  return lista.map((r,i) => `<details style="background:var(--wh);border:1px solid var(--bo);border-radius:10px;margin-bottom:8px;overflow:hidden"><summary style="cursor:pointer;list-style:none;display:flex;align-items:center;gap:10px;padding:10px 14px"><span style="flex:none;width:26px;height:26px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:13px;background:var(--rosal);color:#9A2350">${i+1}</span><span style="flex:1;min-width:0;font-weight:700;color:var(--grd);font-size:13.5px">${tabEsc(r[0])}</span>${motherPill(r[1],'var(--azl)','var(--rosa)')}</summary><div style="padding:10px 14px;border-top:1px solid var(--bo);font-size:13px;color:#475569;white-space:pre-wrap;line-height:1.5">${tabEsc(r[2])}</div>${conBoton?`<div style="padding:0 14px 12px"><button class="btnx" onclick="motherCopiar(${i},this)" style="padding:6px 14px;border-radius:999px;background:var(--rosa);color:#fff;border-color:var(--rosa)">Copiar prompt</button></div>`:''}</details>`).join('');
+}
 function motherPintar(){
   const box = document.getElementById('mother-body'); if(!box || !motherData) return;
   const d = motherData, tit = t => `<div style="font-size:15px;font-weight:800;color:var(--grd);margin:22px 0 10px">${t}</div>`;
@@ -2700,6 +2728,10 @@ function motherPintar(){
   const gr = d.grabar||[];
   h += tit('Lo que falta grabar');
   h += tabCaja(gr.length ? gr.map((g,i) => `<div style="display:flex;justify-content:space-between;gap:12px;padding:10px 0${i?';border-top:1px solid var(--bo)':''}"><div style="min-width:0"><div style="font-size:13.5px;font-weight:700;color:var(--grd)">${tabEsc(g.que)}</div><div style="font-size:12px;color:#94a3b8">${tabEsc(g.nota||'')}</div></div><div style="flex:none;font-size:12px;font-weight:700;color:var(--rosa);text-align:right">${tabEsc(g.para||'')}</div></div>`).join('') : `<div style="font-size:13px;color:#94a3b8">No queda nada por grabar esta semana.</div>`);
+  h += tit('Recetario de prompts');
+  h += `<div style="font-size:12.5px;color:#94a3b8;margin:-4px 0 10px">La revisión de los jueves ya los usa sola. Si querés uno, tocá y copiá.</div>` + motherAcordeon(MOTHER_RECETAS, true);
+  h += tit('Efectos para tus reels');
+  h += `<div style="font-size:12.5px;color:#94a3b8;margin:-4px 0 10px">Los arma Claude. Pedí: "armame el efecto … para el reel de …".</div>` + motherAcordeon(MOTHER_EFECTOS, false);
   box.innerHTML = h;
 }
 async function loadMother(){
