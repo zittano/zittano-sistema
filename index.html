@@ -2739,6 +2739,15 @@ function motherPintar(){
     ['Pauta: 1 ganador + 3 variantes','Cada conjunto de anuncios con 4: el ganador y 3 creativos distintos (testimonios o el reel ganador de la semana). Cuando una variante le gana 7 días seguidos, pasa a ser la ganadora.'],
     ['Qué deja de hacerse','Menos placas de felicitaciones e infografías cargadas: casi no suman alcance.']
   ].map((x,i) => `<div style="display:flex;gap:10px;padding:9px 0${i?';border-top:1px solid var(--bo)':''}"><span style="flex:none;color:var(--rosa);font-weight:800">${i+1}</span><div style="min-width:0"><div style="font-size:13.5px;font-weight:700;color:var(--grd)">${x[0]}</div><div style="font-size:12.5px;color:#475569">${x[1]}</div></div></div>`).join(''));
+  h += tit('Lo que aplicamos de @jubilandomeconia');
+  h += tabCaja([
+    ['Series fijas con nombre','La gente vuelve por la serie: El acta del nonno, POV historia italiana y "Si tu abuelo era de…".'],
+    ['Trends adaptados a Zittano','1 trend por semana llevado a ciudadanía: 4 deseos (3 antojan, el cuarto vende), Wrapped 2026 de Zittano, antes y después.'],
+    ['Proceso vs. producto','Mostrar lo que hay detrás de una carpeta (actas, traducciones, turnos) para que se entienda el valor.'],
+    ['Mezcla TOFU · MOFU · BOFU','Cada semana: contenido para que te descubran, para que confíen y para que te escriban.'],
+    ['Tu por qué','De vez en cuando, vos contando por qué hacés esto: conecta más que cualquier dato.'],
+    ['Efectos hechos con Claude','Un efecto por reel (ver abajo).']
+  ].map((x,i) => `<div style="display:flex;gap:10px;padding:9px 0${i?';border-top:1px solid var(--bo)':''}"><span style="flex:none;color:var(--rosa);font-weight:800">✦</span><div style="min-width:0"><div style="font-size:13.5px;font-weight:700;color:var(--grd)">${x[0]}</div><div style="font-size:12.5px;color:#475569">${x[1]}</div></div></div>`).join(''));
   h += tit('Recetario de prompts');
   h += `<div style="font-size:12.5px;color:#94a3b8;margin:-4px 0 10px">La revisión de los jueves ya los usa sola. Si querés uno, tocá y copiá.</div>` + motherAcordeon(MOTHER_RECETAS, true);
   h += tit('Efectos para tus reels');
