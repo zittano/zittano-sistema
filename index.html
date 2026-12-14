@@ -2701,6 +2701,7 @@ function motherPintar(){
     + tabCard('Semana', tabEsc(d.semana||''), 'del lunes al domingo', 'var(--rosa)')
     + tabCard('Actualizado', tabEsc(d.actualizado||''), 'se actualiza cada jueves')
     + tabCard('Próximo dale', tabEsc(d.proximo_dale||''), 'un solo dale para todo', 'var(--vd)')
+    + (d.seguidores && d.seguidores.actual ? (() => { const sg = d.seguidores, a = Number(sg.actual)||0, n = Number(sg.netos_semana)||0, pct = Math.min(100, Math.round(a/1000)); return tabCard('Camino a 100K', tabEsc(a.toLocaleString('es-AR')), `${n>=0?'+':''}${n.toLocaleString('es-AR')} esta semana · ${pct}% de la meta`, 'var(--rosa)'); })() : '')
     + `</div>`;
   const al = d.alertas||[];
   h += tit('Mirá esto primero');
