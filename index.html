@@ -2729,6 +2729,15 @@ function motherPintar(){
   const gr = d.grabar||[];
   h += tit('Lo que falta grabar');
   h += tabCaja(gr.length ? gr.map((g,i) => `<div style="display:flex;justify-content:space-between;gap:12px;padding:10px 0${i?';border-top:1px solid var(--bo)':''}"><div style="min-width:0"><div style="font-size:13.5px;font-weight:700;color:var(--grd)">${tabEsc(g.que)}</div><div style="font-size:12px;color:#94a3b8">${tabEsc(g.nota||'')}</div></div><div style="flex:none;font-size:12px;font-weight:700;color:var(--rosa);text-align:right">${tabEsc(g.para||'')}</div></div>`).join('') : `<div style="font-size:13px;color:#94a3b8">No queda nada por grabar esta semana.</div>`);
+  h += tit('🩷 Plan 100K');
+  h += tabCaja(`<div style="font-size:12.5px;color:#94a3b8;margin-bottom:6px">Aprobado el 14/12/2026 · meta realista: 100K para mitad de 2027</div>` + [
+    ['Repetir lo que ganó','1 reel por semana con el formato POV historia italiana (876K vistas) + la serie El acta del nonno.'],
+    ['Vos en cámara','3 videos por semana, en un bloque de ~2 h. Male puede grabar la mitad.'],
+    ['Compartir con destinatario','Cada reel cierra con "mandáselo a tu primo…" y lleva un efecto (pase de abordar, raspa y gana…).'],
+    ['Collabs con clientes','2 testimonios por mes publicados en colaboración con @zittano.'],
+    ['Medir y duplicar','Cada jueves: seguidores netos y el reel ganador, para repetir lo que funciona.'],
+    ['Qué deja de hacerse','Menos placas de felicitaciones e infografías cargadas: casi no suman alcance.']
+  ].map((x,i) => `<div style="display:flex;gap:10px;padding:9px 0${i?';border-top:1px solid var(--bo)':''}"><span style="flex:none;color:var(--rosa);font-weight:800">${i+1}</span><div style="min-width:0"><div style="font-size:13.5px;font-weight:700;color:var(--grd)">${x[0]}</div><div style="font-size:12.5px;color:#475569">${x[1]}</div></div></div>`).join(''));
   h += tit('Recetario de prompts');
   h += `<div style="font-size:12.5px;color:#94a3b8;margin:-4px 0 10px">La revisión de los jueves ya los usa sola. Si querés uno, tocá y copiá.</div>` + motherAcordeon(MOTHER_RECETAS, true);
   h += tit('Efectos para tus reels');
