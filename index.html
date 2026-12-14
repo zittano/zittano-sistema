@@ -761,6 +761,7 @@ body{background:var(--bg);}
 <div class="sidebar" id="sidebar">
   <button class="sb-btn" data-c="vd" id="sb-tablero" style="display:none" onclick="showTab('tablero',this)" title="Plata del mes, ritmo, objetivos, leads y turnos"><span class="sb-ico">📊</span>Tablero</button>
   <button class="sb-btn" data-c="az" id="sb-mother" style="display:none" onclick="showTab('mother',this)" title="Motherboard: el contenido de la semana, qué sale cada día y qué falta"><span class="sb-ico">🎬</span>Mother</button>
+  <button class="sb-btn" data-c="az" id="sb-sol" style="display:none" onclick="window.open('https://claude.ai/artifact/MALqz1DG8h5vQQ71uGFYrV','_blank','noopener')" title="Belu al Sol: tu panel personal (se abre en otra pestaña)"><span class="sb-ico">☀️</span>Belu al Sol</button>
   <button class="sb-btn" data-c="vd" id="sb-caja" style="display:none" onclick="showTab('caja',this)"><span class="sb-ico">🧾</span>Caja</button>
   <button class="sb-btn" data-c="am" id="sb-deben" onclick="showTab('deben',this)"><span class="sb-ico">🧮</span>Me deben</button>
   <button class="sb-btn" data-c="vd" id="sb-oficina" onclick="showTab('oficina',this)" title="Quién pasa a pagar a la oficina (reemplaza el grupo de WhatsApp)"><span class="sb-ico">🏢</span>Oficina</button>
@@ -2904,6 +2905,8 @@ function initApp(){
     if(sbt) sbt.style.display='';
     const sbm=document.getElementById('sb-mother');
     if(sbm) sbm.style.display='';
+    const sbs=document.getElementById('sb-sol');
+    if(sbs) sbs.style.display='';
     // Mostrar filtro de gestor en ingresos
     const igf=document.getElementById('ing-gestor');
     if(igf) igf.style.display='block';
