@@ -5269,7 +5269,7 @@ function toggleTag(tag, from){
   wrap.innerHTML=tags.length
     ? tags.map(t=>{
         const col=tagColor(t);
-        return `<span onclick="toggleTag('${t.replace(/'/g,"\'")}','chips')" style="display:inline-flex;align-items:center;gap:5px;padding:4px 12px;border-radius:20px;font-size:12px;font-weight:600;background:${col}18;color:${col};border:1.5px solid ${col}44;cursor:pointer;user-select:none">${t.replace('En proceso - ','')} <span style="font-size:10px;opacity:.6">✕</span></span>`;
+        return `<span onclick="toggleTag('${escJS(t)}','chips')" style="display:inline-flex;align-items:center;gap:5px;padding:4px 12px;border-radius:20px;font-size:12px;font-weight:600;background:${col}18;color:${col};border:1.5px solid ${col}44;cursor:pointer;user-select:none">${t.replace('En proceso - ','')} <span style="font-size:10px;opacity:.6">✕</span></span>`;
       }).join('')
     : '<span style="font-size:12px;color:#94a3b8;font-style:italic">Sin etiquetas asignadas</span>';
 }
@@ -6231,7 +6231,7 @@ function buscarCliente(rowId, valor){
       onmouseover="this.style.background='#dcfce7'" onmouseout="this.style.background='#f0fdf4'">➕ Crear cliente nuevo: “${escH(valor)}”</div>`;
   if(!matches.length){sug.innerHTML=crear;sug.style.display='block';return;}
   sug.innerHTML=matches.map(c=>`
-    <div onclick="vincularCliente('${rowId}','${c.id}','${(c.nombre||'').replace(/'/g,"\'")}','${(c.gestor||'').replace(/'/g,"\'")}');cerrarSugerencias('${rowId}')"
+    <div onclick="vincularCliente('${rowId}','${escJS(c.id)}','${escJS(c.nombre||'')}','${escJS(c.gestor||'')}');cerrarSugerencias('${rowId}')"
       style="padding:9px 12px;cursor:pointer;font-size:13px;border-bottom:1px solid var(--grl);display:flex;align-items:center;gap:8px"
       onmouseover="this.style.background='var(--azl)'" onmouseout="this.style.background=''">
       <span style="flex:1;font-weight:500">${escH(c.nombre||'')}</span>
@@ -8038,6 +8038,20 @@ function renderDocItem(secId, item) {
 
 
 function escH(s){ return String(s||'').replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
+/* Para meter un texto DENTRO de un onclick="algo('aca')".
+   Si el nombre trae un apóstrofe (D'Eramo, O'Connor, Dell'Aquila) y no se escapa,
+   la comilla corta el código y el botón deja de funcionar sin avisar nada.
+   Primero se escapa para JavaScript (\ y ') y recién después para HTML. */
+function escJS(s){
+  return String(s==null?'':s)
+    .replace(/\\/g,'\\\\')
+    .replace(/'/g,"\\'")
+    .replace(/[\r\n]+/g,' ')
+    .replace(/&/g,'&amp;')
+    .replace(/"/g,'&quot;')
+    .replace(/</g,'&lt;')
+    .replace(/>/g,'&gt;');
+}
 
 function setTipo(tipo){
   modC.tipo_tramite = tipo;
