@@ -6218,14 +6218,25 @@ function updIngNum(id,field,value){
 }
 
 /* ── AUTOCOMPLETE CLIENTE EN INGRESOS ── */
+/* Para buscar un cliente no importa el acento ni qué apóstrofe se escribió:
+   D'Eramo, D’Eramo y D´Eramo tienen que llegar todos a la misma ficha.
+   El teclado del celular y el Word ponen el curvo (’) y la base tiene el recto ('),
+   así que sin esto la ficha no aparecía y se terminaba creando un cliente repetido. */
+function normNom(s){
+  return String(s||'')
+    .normalize('NFD').replace(/[\u0300-\u036f]/g,'')
+    .replace(/[\u2018\u2019\u02BC\u00B4\u0060]/g,"'")
+    .replace(/\s+/g,' ')
+    .trim().toLowerCase();
+}
 function buscarCliente(rowId, valor){
   updIng(rowId,'cliente',valor);
   updIng(rowId,'cliente_id',null);
   const sug=document.getElementById('cli-sug-'+rowId);
   if(!sug) return;
   if(!valor||valor.length<2){sug.style.display='none';return;}
-  const term=valor.toLowerCase();
-  const matches=(allC||[]).filter(c=>(c.nombre||'').toLowerCase().includes(term)).slice(0,8);
+  const term=normNom(valor);
+  const matches=(allC||[]).filter(c=>normNom(c.nombre).includes(term)).slice(0,8);
   const crear=`<div onmousedown="event.preventDefault()" onclick="crearClienteRapido('${rowId}')"
       style="padding:9px 12px;cursor:pointer;font-size:12.5px;font-weight:700;color:var(--vd);background:#f0fdf4;display:flex;align-items:center;gap:6px"
       onmouseover="this.style.background='#dcfce7'" onmouseout="this.style.background='#f0fdf4'">➕ Crear cliente nuevo: “${escH(valor)}”</div>`;
@@ -6254,7 +6265,9 @@ async function crearClienteRapido(rowId){
   if(!r) return;
   const nombre=(r.cliente||'').trim().replace(/\s+/g,' ');
   if(nombre.length<3){toast('Escribí nombre y apellido del cliente','err');return;}
-  const igual=(allC||[]).find(c=>(c.nombre||'').trim().toLowerCase()===nombre.toLowerCase());
+  // Misma normalización que el buscador: si ya existe la ficha escrita con otro
+  // apóstrofe o sin acentos, se vincula a esa en vez de crear una repetida.
+  const igual=(allC||[]).find(c=>normNom(c.nombre)===normNom(nombre));
   if(igual){vincularCliente(rowId,igual.id,igual.nombre||nombre,igual.gestor||'');cerrarSugerencias(rowId);return;}
   const hoy=new Date();
   const ficha={id:(crypto.randomUUID?crypto.randomUUID():('new-'+Date.now()+'-'+Math.random().toString(36).slice(2))),
