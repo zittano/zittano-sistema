@@ -664,6 +664,12 @@ tr.row-int{background:#fff7ed!important;}
 .bot-in button{background:var(--az);color:#fff;border:none;border-radius:14px;padding:0 20px;font:inherit;font-weight:700;cursor:pointer;}
 .bot-in button:disabled{opacity:.5;cursor:default;}
 .bot-typing{color:var(--gr);font-style:italic;}
+.bot-cfg{margin-top:12px;background:#fff;border:1px solid var(--rosa2);border-radius:18px;padding:16px 18px;box-shadow:var(--sh);display:flex;flex-direction:column;gap:7px;}
+.bot-cfg-tit{font-weight:800;color:var(--grd);}
+.bot-cfg-sub{font-size:12.5px;color:var(--gr);margin-bottom:4px;}
+.bot-cfg label{font-size:12.5px;font-weight:700;color:var(--grd);margin-top:4px;}
+.bot-cfg input{border:1px solid var(--bo);border-radius:12px;padding:10px 12px;font:inherit;font-size:14px;background:var(--grl);}
+.bot-cfg .doc-btn{align-self:flex-start;margin-top:8px;}
 @media(max-width:700px){.bot-wrap{padding:10px 8px 16px;}.bot-chat{height:calc(100vh - 230px);}.bot-m{max-width:92%;}.bot-tit{font-size:20px;}}
 /* Entrada */
 #login-screen{background:var(--cel);overflow:hidden;}
@@ -2078,7 +2084,17 @@ renderConsulados();
     <div class="bot-wrap">
       <div class="bot-head">
         <div class="bot-ava">🤖</div>
-        <div><div class="bot-tit">Bot Zittano</div><div class="bot-sub">Preguntale antes de escribirle a Belu. Contesta con sus criterios y los SOPs; si no sabe, se la mandás a ella y la aprende.</div></div>
+        <div style="flex:1"><div class="bot-tit">Bot Zittano</div><div class="bot-sub">Preguntale antes de escribirle a Belu. Contesta con sus criterios y los SOPs; si no sabe, se la mandás a ella y la aprende.</div></div>
+        <button class="doc-btn" id="bot-cfg-btn" style="display:none" onclick="botToggleCfg()">⚙️ Claves</button>
+      </div>
+      <div class="bot-cfg" id="bot-cfg" style="display:none">
+        <div class="bot-cfg-tit">Claves del bot <span id="bot-cfg-estado"></span></div>
+        <div class="bot-cfg-sub">Solo vos ves esto. Pegá cada clave y tocá Guardar. Después no se muestran más.</div>
+        <label>Clave de Google (Gemini)</label>
+        <input type="password" id="bot-k-gemini" autocomplete="off" placeholder="Pegá acá la clave de Google AI Studio">
+        <label>Clave de Brevo (para los mails de aviso)</label>
+        <input type="password" id="bot-k-brevo" autocomplete="off" placeholder="Pegá acá la clave de Brevo">
+        <button class="doc-btn pri" onclick="botGuardarClaves()">Guardar</button>
       </div>
       <div class="bot-chat">
         <div class="bot-msgs" id="bot-msgs"></div>
@@ -3611,7 +3627,7 @@ function showTab(name,btn){
   if(name==='papelera')loadPapelera();
   if(name==='info')loadInfo();
   if(name==='sops')loadSops();
-  if(name==='bot'){renderBot();setTimeout(()=>document.getElementById('bot-txt')?.focus(),50);}
+  if(name==='bot'){const cb=document.getElementById('bot-cfg-btn');if(cb)cb.style.display=curG==='Belén'?'':'none';renderBot();setTimeout(()=>document.getElementById('bot-txt')?.focus(),50);}
 }
 
 // ══════════ BOT ZITTANO ══════════
@@ -3642,6 +3658,31 @@ function renderBot(){
   const btn=document.getElementById('bot-send');if(btn)btn.disabled=botOcupado;
   box.scrollTop=box.scrollHeight;
 }
+async function botToggleCfg(){
+  const box=document.getElementById('bot-cfg');if(!box)return;
+  const abrir=box.style.display==='none';box.style.display=abrir?'flex':'none';
+  if(abrir)botEstadoClaves();
+}
+async function botEstadoClaves(body){
+  const est=document.getElementById('bot-cfg-estado');
+  try{
+    const {data,error}=await SB.functions.invoke('bot-zittano',{body:body||{estado_claves:true}});
+    if(error){let det=null;try{det=await error.context?.json?.();}catch(e){}throw new Error(det?.error||error.message);}
+    if(est)est.innerHTML=` · Google ${data.gemini?'✅':'⏳'} · Brevo ${data.brevo?'✅':'⏳'}`;
+    return data;
+  }catch(e){if(est)est.textContent=' · no pude leer el estado';throw e;}
+}
+async function botGuardarClaves(){
+  const g=document.getElementById('bot-k-gemini'),b=document.getElementById('bot-k-brevo');
+  const claves={gemini_api_key:(g.value||'').trim(),brevo_api_key:(b.value||'').trim()};
+  if(!claves.gemini_api_key&&!claves.brevo_api_key){toast('Pegá al menos una clave','err');return;}
+  try{
+    await botEstadoClaves({guardar_claves:claves});
+    g.value='';b.value='';
+    toast('✅ Clave guardada','ok');
+    botMsgs=botMsgs.filter(m=>!m.error);renderBot();
+  }catch(e){toast('⚠️ No se guardó: '+(e.message==='clave_invalida'?'la clave no parece completa':e.message),'err');}
+}
 function botKey(e){if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();enviarBot();}}
 function botSug(t){const ta=document.getElementById('bot-txt');if(ta){ta.value=t;enviarBot();}}
 async function enviarBot(){
@@ -3659,7 +3700,7 @@ async function enviarBot(){
     botMsgs.push({role:'model',text:data?.respuesta||BOT_NO_SABE,fuentes:data?.fuentes||[],no_sabe:!!data?.no_sabe,pregunta:t});
   }catch(e){
     const txt=e.message==='sin_clave'
-      ?'Me estoy terminando de configurar 🛠️ En un ratito ya contesto. Mientras tanto, buscá en 📚 SOPs o mandásela a Belu.'
+      ?(curG==='Belén'?'Me falta la clave de Google 🔑 Tocá "⚙️ Claves" arriba, pegala y guardá.':'Me estoy terminando de configurar 🛠️ En un ratito ya contesto. Mientras tanto, buscá en 📚 SOPs o mandásela a Belu.')
       :'Uy, no pude contestar ahora ('+e.message+'). Probá de nuevo en un minuto o mandásela a Belu.';
     botMsgs.push({role:'model',text:txt,error:true,no_sabe:true,pregunta:t});
   }
