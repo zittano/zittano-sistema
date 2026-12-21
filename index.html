@@ -802,7 +802,7 @@ body{background:var(--bg);}
   <button class="sb-btn" data-c="vd" id="sb-arbol" onclick="window.open('arbol.html','_blank')" title="Árbol genealógico de regalo para la carpeta del cliente: completar e imprimir"><span class="sb-ico">🌳</span>Árbol</button>
   <button class="sb-btn" data-c="ro" id="sb-gastos" onclick="showTab('gastos',this)"><span class="sb-ico">💸</span>Gastos</button>
   <button class="sb-btn" data-c="az" data-yesi id="sb-sops" onclick="showTab('sops',this)"><span class="sb-ico">📚</span>SOPs<span class="preg-badge" id="preg-badge-sb" style="display:none"></span></button>
-  <button class="sb-btn" data-c="ro" data-yesi id="sb-bot" onclick="showTab('bot',this)" title="Bot Zittano: preguntale antes de escribirle a Belu"><span class="sb-ico">🤖</span>Bot Zittano</button>
+  <button class="sb-btn" data-c="ro" data-yesi id="sb-bot" onclick="window.open('https://notebook.google.com/notebook/37e4425d-523f-4df3-8ada-a22b9619b8f0','_blank','noopener')" title="Bot Zittano: preguntale antes de escribirle a Belu (se abre en otra pestaña)"><span class="sb-ico">🤖</span>Bot Zittano</button>
   <button class="sb-btn" data-c="vd" id="sb-precios" onclick="showTab('precios',this)"><span class="sb-ico">💲</span>Precios</button>
   <button class="sb-btn" data-c="am" id="sb-seguimiento" onclick="showTab('seguimiento',this)"><span class="sb-ico">📞</span>Seguim.</button>
 </div>
@@ -2122,6 +2122,14 @@ renderConsulados();
           <input class="docs-search" id="docs-search" placeholder="🔍 Buscar en títulos y contenido..." oninput="renderSops()">
           <button class="doc-btn preg-btn" onclick="nuevaPregunta()">❓ Preguntar<span class="preg-badge" id="preg-badge-tb" style="display:none"></span></button>
           <button class="doc-btn pri solo-editores" onclick="nuevoSop()">+ Nuevo documento</button>
+          <button class="doc-btn" id="aviso-cfg-btn" style="display:none" onclick="avisoToggleCfg()">🔔 Avisos por mail</button>
+        </div>
+        <div class="bot-cfg" id="aviso-cfg" style="display:none;margin:0 0 12px">
+          <div class="bot-cfg-tit">Avisos por mail <span id="aviso-cfg-estado"></span></div>
+          <div class="bot-cfg-sub">Solo vos ves esto. Cuando el equipo deja una pregunta en ❓ Preguntas, te llega un mail a mbloccisano@gmail.com. Pegá la clave de Brevo y tocá Guardar (después no se muestra más).</div>
+          <label>Clave de Brevo</label>
+          <input type="password" id="aviso-k-brevo" autocomplete="off" placeholder="Pegá acá la clave de Brevo">
+          <button class="doc-btn pri" onclick="avisoGuardarClave()">Guardar</button>
         </div>
         <div id="docs-list"></div>
       </div>
@@ -3626,7 +3634,7 @@ function showTab(name,btn){
   if(name==='seguimiento'){ loadSeguimiento(); verSeguimiento(segSolapa); }
   if(name==='papelera')loadPapelera();
   if(name==='info')loadInfo();
-  if(name==='sops')loadSops();
+  if(name==='sops'){loadSops();const ab=document.getElementById('aviso-cfg-btn');if(ab)ab.style.display=curG==='Belén'?'':'none';}
   if(name==='bot'){const cb=document.getElementById('bot-cfg-btn');if(cb)cb.style.display=curG==='Belén'?'':'none';renderBot();setTimeout(()=>document.getElementById('bot-txt')?.focus(),50);}
 }
 
@@ -3715,6 +3723,25 @@ async function botMandarABelu(i){
   avisarPreguntaABelu(row.id);
   try{preguntasData.unshift(data||row);actualizarBadgePreg();}catch(e){}
   toast('✅ Pregunta enviada a Belu','ok');renderBot();
+}
+// Avisos por mail (solo Belu configura la clave de Brevo)
+function avisoToggleCfg(){
+  const box=document.getElementById('aviso-cfg');if(!box)return;
+  const abrir=box.style.display==='none';box.style.display=abrir?'flex':'none';
+  if(abrir)avisoEstado();
+}
+async function avisoEstado(body){
+  const est=document.getElementById('aviso-cfg-estado');
+  const {data,error}=await SB.functions.invoke('bot-zittano',{body:body||{estado_claves:true}});
+  if(error){let det=null;try{det=await error.context?.json?.();}catch(e){}if(est)est.textContent=' · no pude leer el estado';throw new Error(det?.error||error.message);}
+  if(est)est.innerHTML=data.brevo?' · ✅ activos':' · ⏳ falta la clave';
+  return data;
+}
+async function avisoGuardarClave(){
+  const i=document.getElementById('aviso-k-brevo');const v=(i?.value||'').trim();
+  if(!v){toast('Pegá la clave de Brevo','err');return;}
+  try{await avisoEstado({guardar_claves:{brevo_api_key:v}});i.value='';toast('✅ Listo: te van a llegar los avisos por mail','ok');}
+  catch(e){toast('⚠️ No se guardó: '+(e.message==='clave_invalida'?'la clave no parece completa':e.message),'err');}
 }
 // Le avisa a Belu por mail (no frena nada si falla)
 function avisarPreguntaABelu(id){try{SB.functions.invoke('bot-zittano',{body:{avisar:id}}).catch(()=>{});}catch(e){}}
