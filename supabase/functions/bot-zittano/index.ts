@@ -46,6 +46,9 @@ Deno.serve(async (req) => {
   let body: any;
   try { body = await req.json(); } catch { return json({ error: "body" }, 400); }
 
+  // Aviso por mail a Belu cuando el equipo deja una pregunta nueva.
+  if (body?.avisar) return await avisarPregunta(sb, String(body.avisar));
+
   // Los SOPs se leen con el permiso de quien pregunta (RLS: solo el equipo).
   let docs = cache.docs;
   if (Date.now() - cache.at > 60_000 || !docs.length) {
@@ -113,3 +116,41 @@ Deno.serve(async (req) => {
     no_sabe: !!out?.no_sabe,
   });
 });
+
+const esc = (t: unknown) => String(t ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+
+async function avisarPregunta(sb: any, id: string) {
+  const bkey = Deno.env.get("BREVO_API_KEY");
+  if (!bkey) return json({ error: "sin_brevo" }, 503);
+  const { data: p, error } = await sb.from("preguntas")
+    .select("id,pregunta,contexto,categoria,autor,estado,created_at").eq("id", id).single();
+  if (error || !p) return json({ error: "pregunta" }, 404);
+  if (p.autor === "Belén") return json({ ok: true, omitido: "es_belu" });
+  if (p.estado !== "pendiente") return json({ ok: true, omitido: "no_pendiente" });
+  if (Date.now() - new Date(p.created_at).getTime() > 10 * 60_000) return json({ ok: true, omitido: "vieja" });
+
+  const html = `<!doctype html><html><body style="margin:0;background:#fdf8ef;font-family:'DM Sans',Arial,sans-serif;color:#3b4457">
+<div style="max-width:560px;margin:0 auto;padding:28px 18px">
+  <div style="background:#ffffff;border:1px solid #ece4d6;border-radius:18px;padding:26px 24px">
+    <div style="font-size:13px;color:#6b7385">Sistema Zittano · Bot Zittano</div>
+    <h1 style="font-family:Fraunces,Georgia,serif;color:#16213a;font-size:24px;line-height:1.2;margin:8px 0 18px">${esc(p.autor)} te hizo una <i style="color:#0a8f4a">pregunta</i></h1>
+    <div style="background:#eef3fb;border-radius:14px;padding:16px 18px;font-size:16px;line-height:1.5;color:#16213a">${esc(p.pregunta).replace(/\n/g, "<br>")}</div>
+    ${p.contexto ? `<p style="font-size:13px;color:#6b7385;margin:12px 0 0">Contexto: ${esc(p.contexto)}</p>` : ""}
+    <p style="font-size:14px;margin:18px 0 22px">Cuando la contestás en el Sistema, queda guardada como SOP y el bot la aprende.</p>
+    <a href="https://zittano.github.io/zittano-sistema/" style="display:inline-block;background:#0a8f4a;color:#ffffff;text-decoration:none;font-weight:700;border-radius:999px;padding:12px 24px">Contestar en el Sistema</a>
+  </div>
+</div></body></html>`;
+
+  const r = await fetch("https://api.brevo.com/v3/smtp/email", {
+    method: "POST",
+    headers: { "api-key": bkey, "Content-Type": "application/json", accept: "application/json" },
+    body: JSON.stringify({
+      sender: { name: "Sistema Zittano", email: "info@zittano.com.ar" },
+      to: [{ email: "mbloccisano@gmail.com", name: "Belu" }],
+      subject: `❓ ${p.autor} te pregunta algo en el Sistema`,
+      htmlContent: html,
+    }),
+  });
+  if (!r.ok) return json({ error: "brevo", status: r.status, detalle: (await r.text()).slice(0, 300) }, 502);
+  return json({ ok: true });
+}

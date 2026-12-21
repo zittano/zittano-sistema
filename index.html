@@ -3671,9 +3671,12 @@ async function botMandarABelu(i){
   const {data,error}=await SB.from('preguntas').insert(row).select().single();
   if(error){toast('⚠️ Error: '+error.message,'err');return;}
   m.enviada=true;
+  avisarPreguntaABelu(row.id);
   try{preguntasData.unshift(data||row);actualizarBadgePreg();}catch(e){}
   toast('✅ Pregunta enviada a Belu','ok');renderBot();
 }
+// Le avisa a Belu por mail (no frena nada si falla)
+function avisarPreguntaABelu(id){try{SB.functions.invoke('bot-zittano',{body:{avisar:id}}).catch(()=>{});}catch(e){}}
 function botAbrirSop(id){
   showTab('sops',document.getElementById('sb-sops'));
   let n=0;const iv=setInterval(()=>{n++;if(sopsCargados||n>24){clearInterval(iv);try{abrirSopDesdePreg(id);}catch(e){}}},250);
@@ -3929,6 +3932,7 @@ async function enviarPregunta(){
   const {data,error}=await SB.from('preguntas').insert(row).select().single();
   if(error){toast('⚠️ Error: '+error.message,'err');return;}
   preguntasData.unshift(data||row);
+  avisarPreguntaABelu(row.id);
   toast('✅ Pregunta enviada. Te aviso acá cuando esté la respuesta','ok');
   actualizarBadgePreg();renderSopsSide();renderPreguntas();
 }
