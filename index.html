@@ -3023,6 +3023,7 @@ function initApp(){
   setTimeout(restaurarBorrador,1300); // después de la limpieza contra el autocompletar
   setTimeout(()=>{loadPreguntas();},1500);
   if(curG==='Yesi') setTimeout(()=>showTab('leads',document.getElementById('htab-leads')),300);
+  if(curG==='Belén'&&location.hash==='#avisos') setTimeout(()=>{showTab('sops',document.getElementById('sb-sops'));const b=document.getElementById('aviso-cfg');if(b&&b.style.display==='none')avisoToggleCfg();setTimeout(()=>document.getElementById('aviso-k-brevo')?.focus(),300);},500);
   if(!window.__pregInt) window.__pregInt=setInterval(()=>{if(document.visibilityState==='visible')loadPreguntas();},120000);
   if(curG!=='Yesi') setTimeout(()=>{try{ofiArrancarAvisos();}catch(e){}},2000);
   // Show gestor filter only for Belén (admin)
