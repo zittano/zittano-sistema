@@ -3651,7 +3651,7 @@ function renderBot(){
   box.innerHTML=saludo+botMsgs.map((m,i)=>{
     if(m.role==='user')return `<div class="bot-m u">${escSop(m.text).replace(/\n/g,'<br>')}</div>`;
     const f=(m.fuentes||[]).map(x=>`<span class="bot-fuente" onclick="botAbrirSop('${escSop(x.id)}')">📄 ${escSop(x.titulo)}</span>`).join('');
-    const pend=m.no_sabe?`<div class="bot-pend">${m.enviada?'<span class="bot-typing">✅ Se la mandaste a Belu. Cuando la conteste, queda como SOP y la aprendo.</span>':`<button class="doc-btn pri" onclick="botMandarABelu(${i})">❓ Mandársela a Belu</button>`}</div>`:'';
+    const pend=(m.no_sabe&&curG!=='Belén')?`<div class="bot-pend">${m.enviada?'<span class="bot-typing">✅ Se la mandaste a Belu. Cuando la conteste, queda como SOP y la aprendo.</span>':`<button class="doc-btn pri" onclick="botMandarABelu(${i})">❓ Mandársela a Belu</button>`}</div>`:'';
     return `<div class="bot-m b${m.error?' err':''}">${botFmt(m.text)}${f?`<div class="bot-fuentes">${f}</div>`:''}${pend}</div>`;
   }).join('')+(botOcupado?'<div class="bot-m b bot-typing">Buscando en los SOPs… 🔎</div>':'');
   const sug=document.getElementById('bot-sug');if(sug)sug.style.display=botMsgs.length?'none':'flex';
