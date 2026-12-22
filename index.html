@@ -4695,11 +4695,34 @@ function _diasDesde(fechaStr){
   const hoy = new Date();
   return Math.floor((hoy-f)/86400000);
 }
+// La fecha de alta de la ficha se guarda como 08/06/2026 y el resto como 2026-06-08.
+// Sin unificarlas, el navegador leía 08/06 como 6 de agosto y los días daban cualquier cosa.
+function _isoFecha(s){
+  const t=String(s||'').trim();
+  if(!t) return null;
+  if(/^\d{4}-\d{2}-\d{2}/.test(t)) return t.slice(0,10);
+  const m=t.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/);
+  if(m) return m[3]+'-'+m[2].padStart(2,'0')+'-'+m[1].padStart(2,'0');
+  return null;
+}
 function _fechaContactoDe(c){
-  return c.ultimo_contacto || c.ultima_actividad || c.fecha || null;
+  return _isoFecha(c.ultimo_contacto) || _isoFecha(c.ultima_actividad) || _isoFecha(c.fecha) || null;
 }
 function _chkHecho(checklist, label){
   return Array.isArray(checklist) && checklist.some(it=>it && it.label===label && it.done);
+}
+/* El equipo cierra los casos con ETIQUETAS ("Cerrado", "Finalizado"), no con el campo
+   Estado: de 758 fichas ninguna quedó nunca en "Concluido". Las reglas que miraban el
+   Estado tenían cero candidatos y no se disparaban nunca. Ahora leen las etiquetas. */
+function _tags(c){ return Array.isArray(c&&c.tags) ? c.tags : []; }
+function _tieneTag(c, re){ return _tags(c).some(t=>re.test(String(t||''))); }
+function _estaCerrado(c){ return _tags(c).some(t=>t==='Cerrado'||t==='Finalizado'); }
+// Fecha del último pago del cliente: es el dato más fiel de cuándo terminó el trabajo.
+// ultima_actividad no sirve para esto porque se pisa con la fecha de hoy cada vez que
+// alguien abre y guarda la ficha.
+let _segUltPago={};
+function _fechaCierreDe(c){
+  return _segUltPago[c.id] || _isoFecha(c.fecha_concluido) || null;
 }
 function _primerNombre(nombreCompleto){
   return (nombreCompleto||'').trim().split(' ')[0] || 'che';
@@ -4732,21 +4755,21 @@ const SEG_REGLAS = [
   },
   {
     id:'pasaporte',
-    titulo:'🟢 Ciudadanía hace un año — pasaporte',
-    desc:'Ya podrían tramitar su pasaporte italiano',
+    titulo:'🟢 Ya cerraron — les falta el pasaporte',
+    desc:'Terminaron hace más de 6 meses y nunca tramitaron el pasaporte',
     color:'#22c55e',
-    filtro:c=>c.estado==='Concluido' && _diasDesde(c.fecha_concluido)>=365 && !_chkHecho(c.checklist,'Pasaporte renovado/emitido'),
-    dias:c=>_diasDesde(c.fecha_concluido),
-    mensaje:c=>`Hola ${_primerNombre(c.nombre)}! Ya pasó un año desde que obtuviste tu ciudadanía italiana 🎉 Este es un buen momento para sacar tu pasaporte — ¿querés que te contemos cómo seguimos?`,
+    filtro:c=>_estaCerrado(c) && !_tieneTag(c,/pasaporte/i) && !_chkHecho(c.checklist,'Pasaporte renovado/emitido') && !!_fechaCierreDe(c) && _diasDesde(_fechaCierreDe(c))>=180,
+    dias:c=>_diasDesde(_fechaCierreDe(c)),
+    mensaje:c=>`Hola ${_primerNombre(c.nombre)}! Te escribimos de Zittano 🇮🇹 Ya tenés tu ciudadanía italiana reconocida — el paso que falta es el pasaporte. Nosotras te sacamos el turno y te acompañamos. Querés que te contemos cómo es?`,
   },
   {
     id:'cie',
-    titulo:'🔵 AIRE listo — falta el CIE',
-    desc:'Terminaron el AIRE, todavía no tienen CIE',
+    titulo:'🔵 Están con el AIRE — falta el CIE',
+    desc:'Hacen el AIRE con nosotras y todavía no tienen CIE',
     color:'#0891b2',
-    filtro:c=>_chkHecho(c.checklist,'AIRE inscripto/aprobado') && !_chkHecho(c.checklist,'CIE tramitado'),
+    filtro:c=>_tieneTag(c,/AIRE/i) && !_tieneTag(c,/CIE/i) && !_chkHecho(c.checklist,'CIE tramitado'),
     dias:c=>_diasDesde(_fechaContactoDe(c)),
-    mensaje:c=>`Hola ${_primerNombre(c.nombre)}! Ya terminamos de tramitar tu AIRE ✅ El siguiente paso natural es sacar tu CIE (tu identidad digital italiana) — ¿querés que arranquemos con eso?`,
+    mensaje:c=>`Hola ${_primerNombre(c.nombre)}! Ya que estás inscripto en el AIRE, el siguiente paso natural es la CIE, tu documento de identidad italiano. Te sirve para entrar a los sistemas italianos y para viajar dentro de Europa. Querés que te contemos cómo la sacamos?`,
   },
 ];
 
@@ -4763,6 +4786,17 @@ async function loadSeguimiento(){
     return;
   }
   segClientes = data||[];
+  // Último pago de cada cliente: con eso sabemos cuándo terminó de verdad el trabajo.
+  try{
+    const {data:pagos}=await SB.from('ingresos').select('cliente_id,fecha').not('cliente_id','is',null);
+    const mapa={};
+    (pagos||[]).forEach(p=>{
+      const f=String(p.fecha||'').slice(0,10);
+      if(!f) return;
+      if(!mapa[p.cliente_id] || f>mapa[p.cliente_id]) mapa[p.cliente_id]=f;
+    });
+    _segUltPago=mapa;
+  }catch(e){ _segUltPago={}; }
   await loadNotasSeguimiento();
   renderSeguimiento();
 }
@@ -5146,7 +5180,8 @@ function filterDb(){
     const mE=!est||(Array.isArray(c.tags)&&c.tags.includes(est))||c.estado===est;
     const mC=!cons||(c.consulado||'').toLowerCase().includes(cons.toLowerCase());
     const esPot = Array.isArray(c.tags)&&c.tags.some(t=>t.startsWith('Potencial'));
-    const sinContacto = esPot&&(!c.ultimo_contacto||diasSinActividad(c.ultimo_contacto)>15);
+    const dSin = diasSinActividad(_fechaContactoDe(c));
+    const sinContacto = esPot && dSin>15 && dSin<=90;
     const mF = filtroActivo===''||
       (filtroActivo==='potencial'&&esPot)||
       (filtroActivo==='alerta'&&sinContacto);
@@ -5163,9 +5198,15 @@ function renderTbl(list){
     const done=cl.filter(x=>x.done).length,total=cl.length,pct=total?Math.round(done/total*100):0;
     const pagos=Array.isArray(c.servicios)?c.servicios.filter(p=>p&&p.monto&&(String(p.monto).match(/\d/)||String(p.monto).toUpperCase().includes('USD'))):[];
     const consShort=(c.consulado||'—').replace(/Consulado\s+(Gral\.\s+de\s+|de\s+)/i,'').replace('General de ','').replace('Buenos Aires','Bs As');
+    // Puntito rojo = "a este conviene llamarlo ahora".
+    // Antes se encendía cuando el campo "último contacto" estaba vacío y, como casi nadie
+    // lo completa, estaba prendido en los 178 potenciales a la vez: era ruido.
+    // Ahora mira la última señal real (contacto anotado, actividad de la ficha o el alta)
+    // y marca solo la ventana en la que todavía se recupera: entre 16 y 90 días.
+    // Más de 90 días ya no es un pendiente del día, es recaptación: eso vive en Seguimiento.
     const esPotencial = Array.isArray(c.tags)&&c.tags.some(t=>t.startsWith('Potencial'));
-    const diasContacto = diasSinActividad(c.ultimo_contacto);
-    const alertaContacto = esPotencial && (!c.ultimo_contacto || diasContacto > 15);
+    const diasContacto = diasSinActividad(_fechaContactoDe(c));
+    const alertaContacto = esPotencial && diasContacto > 15 && diasContacto <= 90;
 
     return`<tr onclick="openM('${c.id}')" style="${alertaContacto?'background:#fff8f0':''}">
       <td>
@@ -5174,7 +5215,7 @@ function renderTbl(list){
             <div class="cn">${c.nombre||'—'}</div>
             <div class="cs">${c.dni?'DNI '+c.dni:'Sin DNI'}${c.mail?' · '+c.mail:''}</div>
           </div>
-          ${alertaContacto?`<span title="${c.ultimo_contacto?'Sin contacto hace '+diasContacto+' días':'Sin contacto registrado'}" style="font-size:13px">🔴</span>`:''}
+          ${alertaContacto?`<span title="Sin novedades hace ${diasContacto} días" style="font-size:13px">🔴</span>`:''}
           ${esPotencial?`<div onclick="event.stopPropagation()" style="display:flex;gap:4px;margin-left:4px">
             <button onclick="leadAvanzó('${c.id}')" title="Avanzó — convertir a cliente" 
               style="padding:3px 10px;border-radius:8px;border:none;background:#dcfce7;color:#166534;font-size:11px;font-weight:700;cursor:pointer">✅ Avanzó</button>
@@ -5306,8 +5347,11 @@ function renderMBody(){
       </div>`).join('')}
     </div>
 
-    <!-- TURNO, CONTACTO Y ACTIVIDAD -->
-    <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px">
+    <!-- CONTACTO Y ACTIVIDAD
+         Se sacó de acá el recuadro "📅 Fecha de turno": estaba vacío en las 758 fichas.
+         Los turnos se llevan en la solapa Turnos, que tiene su propia fecha. La columna
+         sigue en la base y los datos viejos quedan intactos. -->
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
       <div style="background:#f0f9ff;border:1.5px solid #bfdbfe;border-radius:10px;padding:11px 14px">
         <div style="font-size:9px;font-weight:700;color:#3b82f6;letter-spacing:.8px;text-transform:uppercase;margin-bottom:6px">📞 Último contacto</div>
         <input type="date" id="m-ultimo-contacto" value="${c.ultimo_contacto||''}"
@@ -5315,14 +5359,6 @@ function renderMBody(){
         ${c.ultimo_contacto?`<div style="font-size:10px;margin-top:4px;font-weight:600;color:${diasSinActividad(c.ultimo_contacto)>15?'#f43f5e':'#3b82f6'}">
           ${diasSinActividad(c.ultimo_contacto)===0?'Hoy':'Hace '+diasSinActividad(c.ultimo_contacto)+' días'}
         </div>`:'<div style="font-size:10px;margin-top:4px;color:#f59e0b;font-weight:600">Sin registrar</div>'}
-      </div>
-      <div style="background:${c.fecha_turno&&diasHastaTurno(c.fecha_turno)<=7?'#fff1f2':'#f0fdf4'};border:1.5px solid ${c.fecha_turno&&diasHastaTurno(c.fecha_turno)<=7?'#fda4af':'#a7f3d0'};border-radius:10px;padding:11px 14px">
-        <div style="font-size:9px;font-weight:700;color:${c.fecha_turno&&diasHastaTurno(c.fecha_turno)<=7?'#f43f5e':'#10b981'};letter-spacing:.8px;text-transform:uppercase;margin-bottom:6px">
-          📅 Fecha de turno ${c.fecha_turno&&diasHastaTurno(c.fecha_turno)<=7?'⚠️ PRÓXIMO!':''}
-        </div>
-        <input type="date" id="m-fecha-turno" value="${c.fecha_turno||''}"
-          style="width:100%;border:1.5px solid ${c.fecha_turno&&diasHastaTurno(c.fecha_turno)<=7?'#fda4af':'#a7f3d0'};border-radius:7px;padding:6px 9px;font-size:13px;font-weight:600;outline:none;background:#fff;color:${c.fecha_turno&&diasHastaTurno(c.fecha_turno)<=7?'#f43f5e':'#10b981'}">
-        ${c.fecha_turno?`<div style="font-size:10px;margin-top:4px;font-weight:600;color:${diasHastaTurno(c.fecha_turno)<=0?'#f43f5e':diasHastaTurno(c.fecha_turno)<=7?'#f59e0b':'#10b981'}">${diasHastaTurno(c.fecha_turno)<=0?'⚠️ Turno vencido':diasHastaTurno(c.fecha_turno)===0?'HOY':'En '+diasHastaTurno(c.fecha_turno)+' días'}</div>`:''}
       </div>
       <div style="background:#f8fafc;border:1px solid var(--bo);border-radius:10px;padding:11px 14px">
         <div style="font-size:9px;font-weight:700;color:#94a3b8;letter-spacing:.8px;text-transform:uppercase;margin-bottom:4px">🕐 Última actividad</div>
