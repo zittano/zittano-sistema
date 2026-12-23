@@ -105,9 +105,10 @@ textarea{min-height:70px;resize:vertical}
       <button class="chip" data-v="Instagram">📸 Instagram</button>
       <button class="chip" data-v="Base">🔁 Ya era cliente</button>
       <button class="chip" data-v="Referido">🤝 Lo recomendaron</button>
-      <button class="chip" data-v="No sabe" style="grid-column:1/-1">❓ No sé</button>
+      <button class="chip" data-v="Tanometro">🧪 Hizo el test</button>
+      <button class="chip" data-v="No sabe">❓ No sé</button>
     </div>
-    <div class="hint">Anuncio = en WhatsApp aparece "de un anuncio" o escribió con el mensaje automático. Instagram = nos encontró en el perfil o un reel, sin anuncio.</div>
+    <div class="hint">Anuncio = en WhatsApp aparece "de un anuncio" o escribió con el mensaje automático. Instagram = nos encontró en el perfil o un reel, sin anuncio. Hizo el test = viene del Tanómetro (zittano.com.ar/test).</div>
 
     <label>Nota para la profesional</label>
     <textarea id="f-nota" placeholder="Ej: nieta de italiano, ya tiene el acta del bisabuelo"></textarea>
@@ -127,7 +128,7 @@ textarea{min-height:70px;resize:vertical}
 <script>
 const SB = supabase.createClient('https://gcbmsbkkzodmszrqtdfb.supabase.co','eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImdjYm1zYmtrem9kbXN6cnF0ZGZiIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzQwMDEzMzgsImV4cCI6MjA4OTU3NzMzOH0.D_FE2RLpc6kLgSyw2Ai_pw_efJpdfUHwMuk31MAI75o');
 const APODO = {'Sofía':'Sofi','Malena':'Male'};
-const ORIGEN = {Pauta:'Anuncio',Instagram:'Instagram',Base:'Ya era cliente',Referido:'Recomendado','No sabe':'No sé'};
+const ORIGEN = {Pauta:'Anuncio',Instagram:'Instagram',Base:'Ya era cliente',Referido:'Recomendado',Tanometro:'Hizo el test','No sabe':'No sé'};
 const ESTADO = {nuevo:'Nuevo',contactado:'Contactado',consulta:'Consulta',avanzo:'Avanzó',no_avanzo:'No avanzó'};
 let sel = {tramite:'RECO', para:'', canal:''};
 

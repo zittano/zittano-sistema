@@ -599,6 +599,8 @@ tr.row-int{background:#fff7ed!important;}
 .seg-btn-ok{width:32px;height:32px;border-radius:8px;border:1.5px solid var(--bo);background:var(--wh);color:#64748b;font-weight:800;cursor:pointer;flex-shrink:0;}
 .seg-btn-ok:hover{border-color:#22c55e;color:#22c55e;background:#f0fdf4;}
 .seg-sin-tel{flex:1;font-size:12px;color:#94a3b8;font-style:italic;}
+.seg-btn-buscar{flex:1;padding:7px 10px;border:1.5px solid #fbbf24;border-radius:8px;background:#fffbeb;color:#b45309;font-size:12px;font-weight:700;cursor:pointer;white-space:nowrap}
+.seg-btn-buscar:hover{background:#fef3c7}
 .seg-modal-bg{display:none;position:fixed;inset:0;background:rgba(15,23,42,.5);z-index:200;align-items:center;justify-content:center;padding:20px;}
 .seg-modal-bg.on{display:flex;}
 .seg-modal{background:var(--wh);border-radius:16px;padding:24px;max-width:400px;width:100%;}
@@ -1133,6 +1135,7 @@ body{background:var(--bg);}
       <button onclick="filtroRapido('')" id="fr-todos" style="padding:6px 14px;border-radius:20px;border:2px solid #1e3a5f;background:#1e3a5f;font-size:12px;font-weight:700;color:#fff;cursor:pointer">Todos</button>
       <button onclick="filtroRapido('potencial')" id="fr-pot" style="padding:6px 14px;border-radius:20px;border:2px solid #e2e8f0;background:transparent;font-size:12px;font-weight:700;color:#94a3b8;cursor:pointer">👀 Potenciales</button>
       <button onclick="filtroRapido('alerta')" id="fr-alerta" style="padding:6px 14px;border-radius:20px;border:2px solid #e2e8f0;background:transparent;font-size:12px;font-weight:700;color:#94a3b8;cursor:pointer">🔴 Sin seguimiento</button>
+      <button onclick="filtroRapido('sincel')" id="fr-sincel" title="Fichas sin celular: no se les puede escribir desde el sistema" style="padding:6px 14px;border-radius:20px;border:2px solid #e2e8f0;background:transparent;font-size:12px;font-weight:700;color:#94a3b8;cursor:pointer">📱 Sin celular</button>
     </div>
   </div>
   <div class="stats" style="grid-template-columns:repeat(3,1fr)">
@@ -4773,6 +4776,22 @@ const SEG_REGLAS = [
   },
 ];
 
+/* Cuando la ficha no tiene celular, el botón abre WhatsApp Web con el nombre ya
+   buscado y después pide el número para dejarlo guardado en la ficha. Así el trabajo
+   de buscarlo se hace una sola vez y la próxima alerta ya sale con el botón de escribir. */
+async function buscarEnWhatsapp(nombre, id){
+  window.open('https://web.whatsapp.com/', 'zittano_whatsapp');
+  const tel=prompt('Buscá a '+nombre+' en WhatsApp (se abrió en otra pestaña).\n\nCuando lo encuentres, pegá acá el número y queda guardado en la ficha:\n\nEj: 11 5555 4444','');
+  if(tel===null) return;
+  const limpio=String(tel).replace(/[^0-9+]/g,'');
+  if(limpio.replace(/\D/g,'').length<8){ toast('Ese número parece incompleto. Probá de nuevo','err'); return; }
+  const {error}=await SB.from(TB).update({celular:limpio}).eq('id',id);
+  if(error){ toast('No se pudo guardar: '+error.message,'err'); return; }
+  const c=segClientes.find(x=>x.id===id); if(c) c.celular=limpio;
+  const k=(allC||[]).findIndex(x=>x.id===id); if(k>=0) allC[k].celular=limpio;
+  toast('📱 Celular guardado en la ficha','ok');
+  renderSeguimiento();
+}
 let segClientes=[];
 
 async function loadSeguimiento(){
@@ -4866,7 +4885,8 @@ function renderSeguimiento(){
             <div class="seg-card-nom">${escH(c.nombre||'Sin nombre')}</div>
             <div class="seg-card-meta">⏱ ${diasTxt}</div>
             <div class="seg-card-btns">
-              ${tel?`<a class="seg-btn-wa" href="https://web.whatsapp.com/send?phone=${tel}&text=${msg}" target="zittano_whatsapp">💬 Escribir</a>`:'<span class="seg-sin-tel">Sin celular cargado</span>'}
+              ${tel?`<a class="seg-btn-wa" href="https://web.whatsapp.com/send?phone=${tel}&text=${msg}" target="zittano_whatsapp">💬 Escribir</a>`
+                   :`<button class="seg-btn-buscar" onclick="buscarEnWhatsapp('${escJS(c.nombre||'')}','${escJS(c.id)}')" title="Buscar a esta persona en WhatsApp Web y cargarle el celular">🔎 Buscar el celu</button>`}
               <button class="seg-btn-ok" onclick="marcarContactado('${c.id}')" title="Ya lo contacté, sacalo de la lista">✓</button>
             </div>
           </div>`;
@@ -5132,14 +5152,14 @@ let filtroActivo = '';
 
 function filtroRapido(tipo){
   filtroActivo = tipo;
-  ['todos','pot','alerta'].forEach(id => {
+  ['todos','pot','alerta','sincel'].forEach(id => {
     const btn = document.getElementById('fr-'+id);
     if(!btn) return;
     btn.style.background = 'transparent';
     btn.style.borderColor = '#e2e8f0';
     btn.style.color = '#94a3b8';
   });
-  const activo = tipo===''?'todos':tipo==='potencial'?'pot':'alerta';
+  const activo = tipo===''?'todos':tipo==='potencial'?'pot':tipo==='sincel'?'sincel':'alerta';
   const btn = document.getElementById('fr-'+activo);
   if(btn){ btn.style.background='#1e3a5f'; btn.style.borderColor='#1e3a5f'; btn.style.color='#fff'; }
   filterDb();
@@ -5184,7 +5204,8 @@ function filterDb(){
     const sinContacto = esPot && dSin>15 && dSin<=90;
     const mF = filtroActivo===''||
       (filtroActivo==='potencial'&&esPot)||
-      (filtroActivo==='alerta'&&sinContacto);
+      (filtroActivo==='alerta'&&sinContacto)||
+      (filtroActivo==='sincel'&&!String(c.celular||'').trim());
     return mQ&&mG&&mE&&mC&&mF;
   });
   renderTbl(f);
@@ -6498,9 +6519,18 @@ async function crearClienteRapido(rowId){
   // apóstrofe o sin acentos, se vincula a esa en vez de crear una repetida.
   const igual=(allC||[]).find(c=>normNom(c.nombre)===normNom(nombre));
   if(igual){vincularCliente(rowId,igual.id,igual.nombre||nombre,igual.gestor||'');cerrarSugerencias(rowId);return;}
+  // El celular se pide acá también. Las fichas creadas desde el presupuesto ya lo exigen,
+  // pero las que nacían por este atajo quedaban sin teléfono: hoy 580 fichas no lo tienen
+  // y por eso las alertas de Seguimiento salen sin a quién escribirle.
+  const celRaw=prompt('Celular de '+nombre+' (para poder escribirle después):\n\nEj: 11 5555 4444','');
+  const cel=String(celRaw||'').replace(/[^0-9+]/g,'');
+  if(celRaw!==null && celRaw.trim() && cel.replace(/\D/g,'').length<8){
+    toast('Ese número parece incompleto. Cargalo después en la ficha','err');
+  }
   const hoy=new Date();
   const ficha={id:(crypto.randomUUID?crypto.randomUUID():('new-'+Date.now()+'-'+Math.random().toString(36).slice(2))),
     nombre, gestor:curG, estado:'Consulta', tags:['Potencial cliente'],
+    celular: cel.replace(/\D/g,'').length>=8 ? cel : '',
     fecha:String(hoy.getDate()).padStart(2,'0')+'/'+String(hoy.getMonth()+1).padStart(2,'0')+'/'+hoy.getFullYear()};
   const {error}=await SB.from(TB).insert(ficha);
   if(error){toast('No se pudo crear el cliente: '+error.message,'err');return;}
@@ -7037,7 +7067,14 @@ function calcularDebenPorCliente(clientes, ingresos, cobros){
   (cobros||[]).forEach(o=>{ if(o.estado==='esperado' && o.cliente_id){ const p=proxCobro[o.cliente_id]; if(!p||o.fecha_esperada<p.fecha_esperada) proxCobro[o.cliente_id]=o; } });
   const out=[];
   (clientes||[]).forEach(c=>{
-    const pagos=porCli[c.id]; if(!pagos||!pagos.length) return;
+    // Antes, quien no tenía NINGÚN pago cargado quedaba afuera de esta lista: el que más
+    // debe era justo el único invisible. Ahora entra con pagado = 0, pero SOLO si el
+    // trámite está en proceso: ahí ya estamos trabajando y no cobramos un peso, que es
+    // la plata que se escapa. Un presupuesto entregado a un potencial no es una deuda
+    // (es una venta pendiente) y llenaría la lista de ruido: esos siguen afuera.
+    const pagos=porCli[c.id]||[];
+    const enProceso = Array.isArray(c.tags) && c.tags.some(t=>/^En proceso/i.test(String(t||'')));
+    if(!pagos.length && !enProceso) return;
     if(!Array.isArray(c.servicios)||!c.servicios.length) return;
     const serv=c.servicios.filter(s=>s&&!esConsulta(s.desc));
     const pres=dorMonto(serv); if(!pres.pesos&&!pres.usd) return;
@@ -7056,6 +7093,7 @@ function calcularDebenPorCliente(clientes, ingresos, cobros){
       presPes:pres.pesos, presUsd:pres.usd, pagPes:Math.round(pPes), pagUsd:pUsd,
       debePes:Math.max(0,sPes), debeUsd:Math.max(0,sUsd), aFavorPes:sPes<-DEBEN_TOL_ARS?-sPes:0, aFavorUsd:sUsd<-DEBEN_TOL_USD?-sUsd:0,
       ultimo, cerrada:Array.isArray(c.tags)&&c.tags.some(t=>/finalizado|cerrado/i.test(t||'')),
+      sinPagos:!pagos.length,
       prox:proxCobro[c.id]||null});
   });
   return out.sort((a,b)=>(b.debePes+b.debeUsd*1500)-(a.debePes+a.debeUsd*1500));
@@ -7065,7 +7103,7 @@ async function loadDeben(){
   wrap.innerHTML='<div style="padding:30px;text-align:center;color:#94a3b8">Cargando…</div>';
   try{
     const [clientes, ingresos, cobrosR] = await Promise.all([
-      dorTraerTodo(TB,'id,nombre,ficha_nombre,gestor,servicios,tags,celular'),
+      dorTraerTodo(TB,'id,nombre,ficha_nombre,gestor,servicios,tags,celular,created_at'),
       dorTraerTodo('ingresos','id,fecha,cliente,cliente_id,tipo,efectivo,transferencia,monto_usd,cotizacion,gestor,created_at'),
       SB.from('cobros_oficina').select('cliente_id,fecha_esperada,estado').eq('estado','esperado')
     ]);
@@ -7095,7 +7133,7 @@ function renderDeben(){
   <div class="twrap" style="overflow-x:auto"><table style="width:100%;border-collapse:collapse;min-width:820px">
     <thead><tr style="background:var(--grl)">${['Cliente','Vendedora','Presupuesto','Pagó','Debe','Último pago','',''].map(h=>`<th style="padding:8px 8px;text-align:left;font-size:10px;color:#94a3b8;text-transform:uppercase;white-space:nowrap">${h}</th>`).join('')}</tr></thead><tbody>
     ${lista.map(d=>`<tr>
-      <td style="${td};font-weight:700">${escH(d.nombre)}${d.cerrada?' <span style="font-size:9px;background:#f1f5f9;color:#64748b;border-radius:6px;padding:1px 5px">ficha cerrada</span>':''}${d.aFavorPes||d.aFavorUsd?` <span title="Pagó de más en la otra moneda: puede que haya pagado pesos por algo presupuestado en dólares" style="font-size:9px;background:#e0f2fe;color:#0369a1;border-radius:6px;padding:1px 5px">a favor ${monto(d.aFavorPes,d.aFavorUsd).replace('<br>',' + ')}</span>`:''}</td>
+      <td style="${td};font-weight:700">${escH(d.nombre)}${d.sinPagos?' <span title="Tiene presupuesto cargado y no hay ningún pago registrado en el sistema" style="font-size:9px;background:#fee2e2;color:#b91c1c;border-radius:6px;padding:1px 5px;font-weight:800">SIN NINGÚN PAGO</span>':''}${d.cerrada?' <span style="font-size:9px;background:#f1f5f9;color:#64748b;border-radius:6px;padding:1px 5px">ficha cerrada</span>':''}${d.aFavorPes||d.aFavorUsd?` <span title="Pagó de más en la otra moneda: puede que haya pagado pesos por algo presupuestado en dólares" style="font-size:9px;background:#e0f2fe;color:#0369a1;border-radius:6px;padding:1px 5px">a favor ${monto(d.aFavorPes,d.aFavorUsd).replace('<br>',' + ')}</span>`:''}</td>
       <td style="${td}"><span class="gb3 ${gbCl(d.gestor)}" style="font-size:10px">${escH(d.gestor)}</span></td>
       <td style="${td};white-space:nowrap;color:#64748b">${monto(d.presPes,d.presUsd)}</td>
       <td style="${td};white-space:nowrap;color:#15803d">${monto(d.pagPes,d.pagUsd)}</td>
@@ -10171,7 +10209,9 @@ function renderTableroLeads(lista){
   if(curG==='Belén' && tot){
     const canales=[...new Set(lista.map(l=>l.canal||'Sin dato'))].sort();
     const filaC = c => { const s=lista.filter(l=>(l.canal||'Sin dato')===c); const cn=s.filter(l=>['consulta','avanzo'].includes(l.estado)).length; const a=s.filter(l=>l.estado==='avanzo').length; const tasa=s.length?a/s.length:0;
-      return `<tr><td style="padding:8px 10px;font-weight:700">${c==='Instagram'?'📸 ':c==='WhatsApp'?'💬 ':c==='Pauta'?'📣 ':''}${escH(c)}</td>
+      // Los nombres cortos que guarda Derivar se muestran como los lee Belu
+      const CANAL_TXT={Pauta:'📣 Anuncio',Instagram:'📸 Instagram',Base:'🔁 Ya era cliente',Referido:'🤝 Recomendado',Tanometro:'🧪 Hizo el test','No sabe':'❓ No sé',WhatsApp:'💬 WhatsApp'};
+      return `<tr><td style="padding:8px 10px;font-weight:700">${escH(CANAL_TXT[c]||c)}</td>
         <td style="padding:8px 10px;text-align:right">${s.length}</td><td style="padding:8px 10px;text-align:right">${cn}</td><td style="padding:8px 10px;text-align:right">${a}</td>
         <td style="padding:8px 10px;text-align:right"><div style="display:flex;align-items:center;gap:8px;justify-content:flex-end"><div style="width:70px;height:7px;background:var(--grl);border-radius:4px;overflow:hidden"><div style="width:${Math.round(tasa*100)}%;height:100%;background:#009246"></div></div><b>${pct(a,s.length)}</b></div></td></tr>`; };
     const th2 = t => `<th style="padding:8px 10px;text-align:right;font-size:11px;color:var(--gr);font-weight:600">${t}</th>`;
