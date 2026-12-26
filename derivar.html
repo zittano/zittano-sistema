@@ -71,6 +71,11 @@ textarea{min-height:70px;resize:vertical}
 
 <!-- APP -->
 <div class="wrap" id="app">
+  <div class="list" id="web-box" style="margin:0 0 18px;display:none">
+    <h2>🌐 Llegaron por la web · <span id="web-n"></span></h2>
+    <div class="hint" style="margin:-4px 0 10px">Escribiles vos. Cuando paguen la consulta, tocá Derivar.</div>
+    <div id="web"></div>
+  </div>
   <div class="card">
     <h1>Derivar cliente</h1>
     <div class="sub">Se guarda en el Sistema y te abre WhatsApp para avisar al grupo.</div>
@@ -106,6 +111,7 @@ textarea{min-height:70px;resize:vertical}
       <button class="chip" data-v="Base">🔁 Ya era cliente</button>
       <button class="chip" data-v="Referido">🤝 Lo recomendaron</button>
       <button class="chip" data-v="Tanometro">🧪 Hizo el test</button>
+      <button class="chip" data-v="Web">🌐 Página web</button>
       <button class="chip" data-v="No sabe">❓ No sé</button>
     </div>
     <div class="hint">Anuncio = en WhatsApp aparece "de un anuncio" o escribió con el mensaje automático. Instagram = nos encontró en el perfil o un reel, sin anuncio. Hizo el test = viene del Tanómetro (zittano.com.ar/test).</div>
@@ -128,7 +134,7 @@ textarea{min-height:70px;resize:vertical}
 <script>
 const SB = supabase.createClient('https://gcbmsbkkzodmszrqtdfb.supabase.co','eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImdjYm1zYmtrem9kbXN6cnF0ZGZiIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzQwMDEzMzgsImV4cCI6MjA4OTU3NzMzOH0.D_FE2RLpc6kLgSyw2Ai_pw_efJpdfUHwMuk31MAI75o');
 const APODO = {'Sofía':'Sofi','Malena':'Male'};
-const ORIGEN = {Pauta:'Anuncio',Instagram:'Instagram',Base:'Ya era cliente',Referido:'Recomendado',Tanometro:'Hizo el test','No sabe':'No sé'};
+const ORIGEN = {Pauta:'Anuncio',Instagram:'Instagram',Base:'Ya era cliente',Referido:'Recomendado',Tanometro:'Hizo el test',Web:'la página web','No sabe':'No sé'};
 const ESTADO = {nuevo:'Nuevo',contactado:'Contactado',consulta:'Consulta',avanzo:'Avanzó',no_avanzo:'No avanzó'};
 let sel = {tramite:'RECO', para:'', canal:''};
 
@@ -238,8 +244,39 @@ async function cargarReparto(){
   $('reparto').innerHTML = `Este mes: Male ${data.male} (${tot?pm:0}%) · Sofi ${data.sofi} (${tot?100-pm:0}%). `+
     `Para mantener el ${data.objetivo_male}/${100-data.objetivo_male}, el próximo le tocaría a <b>${APODO[data.sugerida]}</b>. Igual elegís vos.`;
 }
+// Leads que dejaron sus datos en zittano.com.ar
+let webLeads=[];
+const MOTIVOS=['Precio','Lo hace por su cuenta','Se fue con otro','No califica','Sin respuesta'];
+async function cargarWeb(){
+  const {data,error}=await SB.rpc('leads_web_pendientes',{p_codigo:codigo});
+  if(error) return;
+  webLeads=data||[]; $('web-box').style.display=webLeads.length?'block':'none'; $('web-n').textContent=webLeads.length;
+  $('web').innerHTML=webLeads.map((l,i)=>{ const f=new Date(l.created_at).toLocaleString('es-AR',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'});
+    return `<div class="row" style="display:block"><b>${esc(l.nombre)}</b><small>${esc(lindoTel(l.telefono))} · ${f}</small><small style="display:block;margin-top:5px;line-height:1.45">${esc(l.nota)}</small>
+      <div style="display:flex;gap:6px;margin-top:10px;flex-wrap:wrap"><button class="pbtn" style="background:var(--vd);color:#fff;border-color:var(--vd);padding:9px 12px;font-size:14px" onclick="webEscribir(${i})">💬 Escribirle</button>
+      <button class="pbtn" style="padding:9px 12px;font-size:14px" onclick="webDerivar(${i})">➡️ Derivar</button><button class="pbtn" style="padding:9px 12px;font-size:14px" onclick="webNo(${i})">❌</button></div>
+      <div class="chips c2" id="webno-${i}" style="display:none;margin-top:10px">${MOTIVOS.map(m=>`<button class="chip" style="padding:9px;font-size:13px" onclick="webMarcar(${i},'${m}')">${m}</button>`).join('')}</div></div>`; }).join('');
+}
+async function webEscribir(i){
+  const l=webLeads[i], n=l.nombre.split(/\s+/)[0];
+  await webMarcar(i,null,true);
+  location.href='https://wa.me/'+l.telefono.replace(/\D/g,'')+'?text='+encodeURIComponent(`Hola ${n}! Soy Yesi, de Zittano 😊 Vi que nos dejaste tus datos en la página. Contame un poquito tu caso y te ayudo`);
+}
+function webNo(i){ const e=$('webno-'+i); e.style.display=e.style.display==='none'?'grid':'none'; }
+async function webMarcar(i,motivo,callado){
+  const {error}=await SB.rpc('lead_web_marcar',{p_codigo:codigo,p_id:webLeads[i].id,p_motivo:motivo});
+  if(error){ toast('No se pudo guardar'); return; }
+  if(!callado){ toast('Listo'); cargarWeb(); }
+}
+function webDerivar(i){
+  const l=webLeads[i]; $('f-tel').value=l.telefono; $('f-nom').value=l.nombre;
+  document.querySelector(`[data-k=tramite] [data-v="${l.tramite}"]`)?.click(); document.querySelector('[data-k=canal] [data-v=Web]').click();
+  $('f-tel').scrollIntoView({behavior:'smooth',block:'center'}); toast('Elegí Sofi o Male y guardá');
+}
+document.addEventListener('visibilitychange',()=>{ if(!document.hidden && codigo) cargarWeb(); });
+
 async function cargarMias(){
-  cargarReparto();
+  cargarReparto(); cargarWeb();
   const {data,error} = await SB.rpc('mis_derivaciones', {p_codigo:codigo});
   const box=$('mis');
   if(error){ box.innerHTML='<div class="hint">No se pudo cargar.</div>'; return; }
