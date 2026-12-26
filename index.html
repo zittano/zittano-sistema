@@ -10194,7 +10194,7 @@ const LEAD_EST = {
 };
 const LEAD_ORDEN = ['nuevo','contactado','consulta','avanzo','no_avanzo'];
 // Motivos de pérdida: lista corta y fija para poder contar después por qué se pierden las ventas.
-const LEAD_MOTIVOS = ['Precio','Lo hace por su cuenta','Se fue con otro','No califica','Sin respuesta','Otro'];
+const LEAD_MOTIVOS = ['Precio','Lo habla con la familia','Más adelante','Lo hace por su cuenta','Se fue con otro','No califica','Sin respuesta','Otro'];
 const leadUlt10 = t => String(t||'').replace(/\D/g,'').slice(-10);
 const leadHoras = f => (Date.now() - new Date(f).getTime()) / 36e5;
 
@@ -10939,7 +10939,7 @@ function pintarMotivosLead(){
   document.getElementById('lead-motivos').innerHTML = LEAD_MOTIVOS.map(m =>
     `<button onclick="leadMotivoSel='${m}';errMotivoLead('');pintarMotivosLead()" style="padding:6px 11px;border-radius:20px;font-size:12px;font-weight:600;cursor:pointer;border:1.5px solid ${leadMotivoSel===m?'var(--az)':'var(--bo)'};background:${leadMotivoSel===m?'var(--azl)':'#fff'};color:${leadMotivoSel===m?'var(--az)':'var(--gr)'}">${m}</button>`).join('');
   const t = document.getElementById('lead-motivo-txt');
-  if(t) t.placeholder = leadMotivoSel==='Otro' ? 'Contanos cuál fue el motivo (obligatorio)' : 'Detalle (opcional)';
+  if(t) t.placeholder = leadMotivoSel==='Otro' ? 'Contanos cuál fue el motivo (obligatorio)' : leadMotivoSel==='Lo habla con la familia' ? 'Con quién lo tiene que hablar (opcional)' : leadMotivoSel==='Más adelante' ? 'Para cuándo te dijo (opcional)' : 'Detalle (opcional)';
 }
 function errMotivoLead(msg){
   const e = document.getElementById('lead-motivo-err'); if(!e) return;
