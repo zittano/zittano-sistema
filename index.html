@@ -704,6 +704,38 @@ tr.row-int{background:#fff7ed!important;}
 .lg-pie{margin-top:22px;font-size:13px;color:#5B7A93;}
 @media(max-width:620px){.lg-hola{font-size:36px}.gb2{width:86px}.gb2 i{height:56px}.lg-fl{display:none}}
 
+/* Mi día */
+.md-top{display:flex;justify-content:space-between;align-items:flex-end;gap:12px;margin-bottom:14px;flex-wrap:wrap}
+.md-hola{font-family:"Pacifico",cursive;color:var(--rosa);font-size:30px;line-height:1.2}
+.md-fecha{font-size:13px;color:#5B7A93;margin-top:2px;text-transform:capitalize}
+.md-anotar{display:flex;gap:8px;margin-bottom:16px}
+.md-anotar input{flex:1;border:1.5px solid var(--bo);border-radius:999px;padding:11px 18px;font-size:14px;font-family:inherit;background:#fff}
+.md-anotar input:focus{outline:none;border-color:var(--rosa2)}
+.md-anotar button{border:none;border-radius:999px;background:var(--rosa);color:#fff;font-weight:700;font-size:12px;letter-spacing:1px;padding:11px 22px;cursor:pointer}
+.md-anotar button:hover{background:#C93468}
+.md-kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:20px}
+.md-kpi{background:#fff;border:1px solid var(--bo);border-radius:14px;padding:14px 16px;cursor:pointer;transition:transform .15s,box-shadow .15s}
+.md-kpi:hover{transform:translateY(-2px);box-shadow:0 8px 20px rgba(44,93,133,.12)}
+.md-kpi .k-lab{font-size:10px;font-weight:800;letter-spacing:1.3px;text-transform:uppercase;color:#8AA3B8;margin-bottom:6px}
+.md-kpi .k-num{font-size:26px;font-weight:800;line-height:1}
+.md-kpi .k-pie{font-size:11px;color:#8AA3B8;margin-top:4px}
+.md-cols{display:grid;grid-template-columns:1fr 1fr;gap:18px}
+.md-h{font-size:12px;font-weight:800;letter-spacing:1.2px;text-transform:uppercase;color:#5B7A93;margin:0 0 8px 2px}
+.md-col .md-h:not(:first-child){margin-top:20px}
+.md-box{background:#fff;border:1px solid var(--bo);border-radius:14px;padding:6px 0;min-height:60px}
+.md-it{display:flex;align-items:center;gap:10px;padding:10px 14px;border-bottom:1px solid #f1f5f9}
+.md-it:last-child{border-bottom:none}
+.md-it .i-txt{flex:1;min-width:0}
+.md-it .i-nom{font-size:13.5px;font-weight:700;color:#2B3A4A;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.md-it .i-sub{font-size:11.5px;color:#8AA3B8;margin-top:2px}
+.md-chip{font-size:10px;font-weight:800;border-radius:999px;padding:2px 8px;white-space:nowrap}
+.md-wa{border:1.5px solid #0a8f4a;color:#0a8f4a;background:#f0fdf4;border-radius:999px;font-size:11px;font-weight:700;padding:5px 11px;cursor:pointer;text-decoration:none;white-space:nowrap}
+.md-wa:hover{background:#dcfce7}
+.md-ok{border:1.5px solid var(--bo);background:#fff;border-radius:50%;width:24px;height:24px;cursor:pointer;color:#cbd5e1;font-size:13px;flex:none}
+.md-ok:hover{border-color:#0a8f4a;color:#0a8f4a}
+.md-vacio{padding:18px 14px;font-size:12.5px;color:#cbd5e1;text-align:center}
+@media(max-width:900px){.md-kpis{grid-template-columns:repeat(2,1fr)}.md-cols{grid-template-columns:1fr}}
+
 /* Bienvenida */
 .welcome-overlay{background:rgba(205,231,247,.75);}
 .welcome-card{background:#fff;border:none!important;box-shadow:0 24px 60px rgba(44,93,133,.22);}
@@ -800,6 +832,7 @@ body{background:var(--bg);}
 <!-- APP -->
 <div id="app">
 <div class="sidebar" id="sidebar">
+  <button class="sb-btn on" data-c="ro" data-yesi id="sb-midia" onclick="showTab('midia',this)" title="Todo lo que tenés pendiente hoy, en una sola pantalla"><span class="sb-ico">☕</span>Mi día</button>
   <button class="sb-btn" data-c="vd" id="sb-tablero" style="display:none" onclick="showTab('tablero',this)" title="Plata del mes, ritmo, objetivos, leads y turnos"><span class="sb-ico">📊</span>Tablero</button>
   <button class="sb-btn" data-c="az" id="sb-mother" style="display:none" onclick="showTab('mother',this)" title="Motherboard: el contenido de la semana, qué sale cada día y qué falta"><span class="sb-ico">🎬</span>Mother</button>
   <button class="sb-btn" data-c="az" id="sb-sol" style="display:none" onclick="window.open('https://claude.ai/artifact/MALqz1DG8h5vQQ71uGFYrV','_blank','noopener')" title="Belu al Sol: tu panel personal (se abre en otra pestaña)"><span class="sb-ico">☀️</span>Belu al Sol</button>
@@ -820,7 +853,7 @@ body{background:var(--bg);}
       <div><div class="hsub">Sistema de Gestión</div></div>
     </div>
     <div class="htabs">
-      <button class="htab on" onclick="showTab('presup',this)">📄 Nuevo Presupuesto</button>
+      <button class="htab" onclick="showTab('presup',this)">📄 Nuevo Presupuesto</button>
       <button class="htab" onclick="showTab('base',this)">📂 Base de Clientes</button>
       <button class="htab" data-yesi id="htab-leads" onclick="showTab('leads',this)">🎯 Leads</button>
       <button class="htab" onclick="showTab('ingresos',this)">💰 Ingresos</button>
@@ -847,7 +880,7 @@ body{background:var(--bg);}
 </div>
 
 <!-- VIEW PRESUPUESTO -->
-<div class="view on" id="view-presup">
+<div class="view" id="view-presup">
 <div class="vbody">
 <div class="pgrid">
   <div class="editor"><form autocomplete="off" style="display:none"><input type="text"><input type="password"></form>
@@ -1132,6 +1165,49 @@ body{background:var(--bg);}
 </div>
 
 <!-- VIEW BASE -->
+<!-- VIEW MI DÍA — lo que cada una tiene que hacer hoy, en una sola pantalla -->
+<div class="view on" id="view-midia">
+<div class="vbody">
+  <div class="md-top">
+    <div>
+      <div class="md-hola">Hola, <span id="md-nombre">—</span></div>
+      <div class="md-fecha" id="md-fecha"></div>
+    </div>
+    <div style="display:flex;gap:8px;align-items:center">
+      <select class="fsel" id="md-gestor" onchange="loadMiDia()" style="display:none">
+        <option value="Malena">Malena</option>
+        <option value="Sofía">Sofía</option>
+        <option value="Belén">Belén</option>
+        <option value="Germán">Germán</option>
+      </select>
+      <button class="bref" onclick="loadMiDia()">↺</button>
+    </div>
+  </div>
+
+  <div class="md-anotar">
+    <input id="md-nota" placeholder="Anotá algo que no te querés olvidar…" onkeydown="if(event.key==='Enter')mdAnotar()">
+    <button onclick="mdAnotar()">ANOTAR</button>
+  </div>
+
+  <div class="md-kpis" id="md-kpis"></div>
+
+  <div class="md-cols">
+    <div class="md-col">
+      <div class="md-h">📅 Próximos 7 días</div>
+      <div id="md-proximos" class="md-box"></div>
+      <div class="md-h" style="color:#b91c1c">⏰ Quedó sin hacer</div>
+      <div id="md-atrasado" class="md-box"></div>
+    </div>
+    <div class="md-col">
+      <div class="md-h">💬 Para trabajar hoy</div>
+      <div id="md-trabajar" class="md-box"></div>
+      <div class="md-h">📝 Mis pendientes</div>
+      <div id="md-pendientes" class="md-box"></div>
+    </div>
+  </div>
+</div>
+</div>
+
 <div class="view" id="view-base">
 <div class="vbody">
   <div class="dbtop" style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px">
@@ -1366,7 +1442,7 @@ body{background:var(--bg);}
 <div class="vbody">
   <div style="margin-bottom:16px">
     <div class="dbtitle" style="margin-bottom:4px;color:#b45309">🧮 Me deben</div>
-    <div style="font-size:13px;color:#94a3b8;max-width:760px">Por cliente: lo presupuestado (valor efectivo, pesos y dólares por separado) menos lo que ya está cargado en Ingresos vinculado a su ficha. Solo aparecen los que ya pagaron algo además de la consulta; los que no pagaron nada están en 🔥 Calientes y 😴 Dormidos.</div>
+    <div style="font-size:13px;color:#94a3b8;max-width:760px">Por cliente: lo presupuestado (valor efectivo, pesos y dólares por separado) menos lo que ya está cargado en Ingresos vinculado a su ficha. Aparecen los que ya pagaron algo además de la consulta, y también los que no pagaron nada pero tienen el trámite en proceso (marcados en rojo). Los presupuestos entregados que todavía no arrancaron están en 🔥 Calientes y 😴 Dormidos.</div>
     <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-top:12px">
       <select class="fsel" id="deben-gestor" onchange="renderDeben()" style="display:none">
         <option value="">Todas las vendedoras</option>
@@ -3045,6 +3121,8 @@ function initApp(){
   setTimeout(restaurarBorrador,1300); // después de la limpieza contra el autocompletar
   setTimeout(()=>{loadPreguntas();},1500);
   if(curG==='Yesi') setTimeout(()=>showTab('leads',document.getElementById('htab-leads')),300);
+  // Todas arrancan en Mi día: la idea es abrir una sola pantalla y ver lo que falta.
+  else setTimeout(()=>showTab('midia',document.getElementById('sb-midia')),300);
   if(curG==='Belén'&&location.hash==='#avisos') setTimeout(()=>{showTab('sops',document.getElementById('sb-sops'));const b=document.getElementById('aviso-cfg');if(b&&b.style.display==='none')avisoToggleCfg();setTimeout(()=>document.getElementById('aviso-k-brevo')?.focus(),300);},500);
   if(!window.__pregInt) window.__pregInt=setInterval(()=>{if(document.visibilityState==='visible')loadPreguntas();},120000);
   if(curG!=='Yesi') setTimeout(()=>{try{ofiArrancarAvisos();}catch(e){}},2000);
@@ -3755,6 +3833,7 @@ function showTab(name,btn){
   document.querySelectorAll('.sb-btn').forEach(t=>t.classList.remove('on'));
   document.getElementById('view-'+name).classList.add('on');
   if(btn) btn.classList.add('on');
+  if(name==='midia')loadMiDia();
   if(name==='base')loadDb();
   if(name==='leads')loadLeads();
   if(name==='ingresos'){
@@ -8607,6 +8686,207 @@ function updPago(i,field,value){
 /* ════════════════════════════════════════
    INGRESOS
 ════════════════════════════════════════ */
+
+/* ══════════════════════════════════════════════════════════════════
+   MI DÍA — todo lo que una tiene pendiente, en una sola pantalla.
+   No crea datos nuevos: junta lo que ya está en fichas, ingresos,
+   leads, cobros de oficina y actas, filtrado por quién entró.
+   ══════════════════════════════════════════════════════════════════ */
+let mdDatos = null;
+
+function mdQuien(){
+  const sel = document.getElementById('md-gestor');
+  return (curG==='Belén' && sel && sel.value) ? sel.value : curG;
+}
+function mdDias(iso){
+  const f = _isoFecha(iso); if(!f) return null;
+  return Math.floor((new Date().setHours(0,0,0,0) - new Date(f+'T00:00:00').getTime())/86400000);
+}
+function mdTel(c){ return String(c&&c.celular||'').replace(/\D/g,''); }
+
+async function loadMiDia(){
+  const quien = mdQuien();
+  const selG = document.getElementById('md-gestor');
+  if(selG) selG.style.display = curG==='Belén' ? 'block' : 'none';
+  const nom = document.getElementById('md-nombre'); if(nom) nom.textContent = quien;
+  const fe = document.getElementById('md-fecha');
+  if(fe) fe.textContent = new Date().toLocaleDateString('es-AR',{weekday:'long',day:'numeric',month:'long'});
+
+  ['md-proximos','md-atrasado','md-trabajar','md-pendientes'].forEach(id=>{
+    const e=document.getElementById(id); if(e) e.innerHTML='<div class="md-vacio">Cargando…</div>';
+  });
+
+  try{
+    const esBelen = quien==='Belén';
+    const qCli = SB.from(TB).select('id,nombre,celular,gestor,tags,servicios,ultima_actividad,ultimo_contacto,fecha,created_at').eq('gestor',quien);
+    const qIng = SB.from('ingresos').select('cliente_id,fecha,a_pagar,monto_usd').not('cliente_id','is',null);
+    const qLea = SB.from('leads').select('id,nombre,telefono,tramite,estado,created_at,ultimo_seguimiento_at,contactado_at,asignada_a,derivado_por,nota').eq('asignada_a',quien);
+    const qCob = SB.from('cobros_oficina').select('*').eq('gestor',quien);
+    const qAct = SB.from('actas_italia').select('id,persona,cliente,comuna,estado,fecha,novedad_fecha,pedida_by').eq('estado','proceso');
+    const [rc,ri,rl,rb,ra] = await Promise.all([qCli,qIng,qLea,qCob,qAct]);
+    mdDatos = {cli:rc.data||[], ing:ri.data||[], lea:rl.data||[], cob:rb.data||[], act:ra.data||[], quien, esBelen};
+    renderMiDia();
+  }catch(e){
+    const k=document.getElementById('md-kpis');
+    if(k) k.innerHTML='<div class="md-vacio" style="grid-column:1/-1">No se pudo cargar. Tocá ↺ para reintentar.</div>';
+  }
+}
+
+function renderMiDia(){
+  if(!mdDatos) return;
+  const {cli,ing,lea,cob,act,quien,esBelen} = mdDatos;
+  const hoyISO = new Date().toISOString().slice(0,10);
+  const en7 = new Date(Date.now()+7*86400000).toISOString().slice(0,10);
+
+  // ── Deudas: mismo criterio que la solapa Me deben
+  const deuda = calcularDebenPorCliente(cli, ing, []);
+  const debenPes = deuda.reduce((a,d)=>a+(Number(d.debePes)||0),0);
+  const debenUsd = deuda.reduce((a,d)=>a+(Number(d.debeUsd)||0),0);
+
+  // ── Cobros de oficina
+  const cobSemana = cob.filter(o=>o.estado==='esperado' && _isoFecha(o.fecha_esperada) && _isoFecha(o.fecha_esperada)<=en7);
+  const cobSinCargar = cob.filter(o=>o.estado==='recibido' && !o.cargado_at);
+  const cobVencidos = cob.filter(o=>o.estado==='esperado' && _isoFecha(o.fecha_esperada) && _isoFecha(o.fecha_esperada)<hoyISO);
+
+  // ── Leads que esperan algo mío
+  // Días de silencio. Un lead "nuevo" todavía no se contactó, así que se cuenta desde
+  // que entró: hay fichas viejas con una fecha de contacto anterior a su propia alta y,
+  // si se tomaba esa, el cartel mostraba más días de los reales.
+  // La tanda que se importó del WhatsApp el 18/11 son contactos reales que nunca se
+  // trabajaron, pero no son el pendiente de hoy: si entran en la lista del día la tapan.
+  // Van aparte, con su propio aviso, y no se borra ni se cambia ninguno.
+  const esImportado = l => /import/i.test(String(l.derivado_por||'')+' '+String(l.nota||''));
+  const importados = lea.filter(l=>l.estado==='nuevo' && esImportado(l));
+  const leadsAbiertos = lea.filter(l=>['nuevo','contactado'].includes(l.estado) && !esImportado(l))
+    .map(l=>{
+      const alta = mdDias(l.created_at)||0;
+      const ref = l.estado==='nuevo' ? alta : Math.min(alta, mdDias(l.ultimo_seguimiento_at||l.contactado_at||l.created_at)||0);
+      return {...l, d: Math.max(0, ref)};
+    })
+    .sort((a,b)=>b.d-a.d);
+
+  // ── Clientes con una etiqueta que pide acción
+  const conTag = (re)=>cli.filter(c=>Array.isArray(c.tags)&&c.tags.some(t=>re.test(String(t||''))));
+  const pagoPend = conTag(/^Pago pendiente$/i);
+  const docPend  = conTag(/^Documentación pendiente$/i);
+  const carpetas = conTag(/^Carpeta para retirar$/i);
+
+  // ── Actas frenadas: las suyas, y para Belén también las que no tienen dueño
+  const mias = (a)=>{
+    const by=String(a.pedida_by||'').trim().toUpperCase();
+    if(esBelen) return true;
+    return by && quien.toUpperCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').startsWith(by.slice(0,4));
+  };
+  const actFren = act.filter(a=>mias(a) && (mdDias(a.novedad_fecha||a.fecha)||0) > 60)
+    .map(a=>({...a, d: mdDias(a.novedad_fecha||a.fecha)||0}))
+    .sort((a,b)=>b.d-a.d);
+
+  // ── Los cuatro números
+  const kpis=[
+    {lab:'Me deben', num: debenPes?'$'+debenPes.toLocaleString('es-AR'):(debenUsd?'USD '+debenUsd.toLocaleString('es-AR'):'—'),
+      pie: deuda.length+' '+(deuda.length===1?'cliente':'clientes')+(debenPes&&debenUsd?' · + USD '+debenUsd.toLocaleString('es-AR'):''), col:'#b45309', tab:'deben'},
+    {lab:'Esperan respuesta', num: leadsAbiertos.length, pie: leadsAbiertos.filter(l=>l.d>3).length+' hace más de 3 días', col:'#be123c', tab:'leads'},
+    {lab:'Cobros esta semana', num: cobSemana.length, pie: cobSinCargar.length?cobSinCargar.length+' sin cargar en Ingresos':'al día', col:'#0a8f4a', tab:'oficina'},
+    {lab:'Trámites frenados', num: actFren.length+docPend.length, pie: actFren.length+' actas · '+docPend.length+' con doc. pendiente', col:'#6d28d9', tab:null}
+  ];
+  const kw=document.getElementById('md-kpis');
+  if(kw) kw.innerHTML = kpis.map(k=>`<div class="md-kpi"${k.tab?` onclick="showTab('${k.tab}',document.getElementById('sb-${k.tab}'))"`:''}>
+      <div class="k-lab">${k.lab}</div>
+      <div class="k-num" style="color:${k.col}">${k.num}</div>
+      <div class="k-pie">${escH(k.pie)}</div></div>`).join('');
+
+  // ── Próximos 7 días
+  const prox=[];
+  cobSemana.forEach(o=>{
+    const f=_isoFecha(o.fecha_esperada);
+    const cuando = f===hoyISO ? 'HOY' : new Date(f+'T00:00:00').toLocaleDateString('es-AR',{weekday:'short',day:'numeric'});
+    prox.push({nom:o.cliente_nombre, sub:(o.concepto||'')+(o.quien_trae?' · lo trae '+o.quien_trae:''),
+      chip:cuando, chipCol: f===hoyISO?'#0a8f4a':'#5B7A93'});
+  });
+  pintar('md-proximos', prox, 'Nada agendado para esta semana');
+
+  // ── Quedó sin hacer
+  const atras=[];
+  cobVencidos.forEach(o=>atras.push({nom:o.cliente_nombre, sub:'Cobro que no llegó · '+(o.concepto||''),
+    chip:(mdDias(o.fecha_esperada)||0)+'d', chipCol:'#b91c1c'}));
+  cobSinCargar.forEach(o=>atras.push({nom:o.cliente_nombre, sub:'Lo recibió la oficina y falta cargarlo en Ingresos',
+    chip:'cargar', chipCol:'#b45309'}));
+  actFren.slice(0,8).forEach(a=>atras.push({nom:(a.persona||a.cliente||'Acta'), sub:'Acta en '+(a.comuna||'Italia')+' sin novedad',
+    chip:a.d+'d', chipCol:'#6d28d9'}));
+  carpetas.forEach(c=>atras.push({nom:c.nombre, sub:'Carpeta lista para retirar', chip:'avisar', chipCol:'#0891b2', cli:c}));
+  if(importados.length) atras.push({nom:importados.length+' contactos de WhatsApp sin trabajar',
+    sub:'Se importaron el 18/11 y nunca se les escribió · están en Leads', chip:'recaptar', chipCol:'#be123c'});
+  pintar('md-atrasado', atras, 'Nada atrasado. Bien ahí 👏');
+
+  // ── Para trabajar hoy: a quién escribirle, con el botón al lado
+  const trab=[];
+  leadsAbiertos.slice(0,10).forEach(l=>{
+    const tel=String(l.telefono||'').replace(/\D/g,'');
+    trab.push({nom:l.nombre||'(sin nombre)',
+      sub:(l.tramite||'Consulta')+' · '+(l.estado==='nuevo'?'sin contactar':'contactado')+(l.d?' hace '+l.d+'d':''),
+      chip:l.estado==='nuevo'?'NUEVO':'', chipCol:'#be123c',
+      wa: tel?'https://web.whatsapp.com/send?phone='+tel:null});
+  });
+  pagoPend.slice(0,10).forEach(c=>{
+    const tel=mdTel(c);
+    trab.push({nom:c.nombre, sub:'Tiene pago pendiente', chip:'$', chipCol:'#b45309',
+      wa: tel?'https://web.whatsapp.com/send?phone='+tel:null, cli:c});
+  });
+  pintar('md-trabajar', trab, 'No hay nadie esperando respuesta tuya');
+
+  // ── Mis pendientes anotados
+  renderMdPendientes();
+}
+
+function pintar(id, items, vacio){
+  const w=document.getElementById(id); if(!w) return;
+  if(!items.length){ w.innerHTML='<div class="md-vacio">'+escH(vacio)+'</div>'; return; }
+  w.innerHTML = items.map(it=>`<div class="md-it">
+    <div class="i-txt">
+      <div class="i-nom">${escH(it.nom||'—')}</div>
+      <div class="i-sub">${escH(it.sub||'')}</div>
+    </div>
+    ${it.chip?`<span class="md-chip" style="background:${it.chipCol}18;color:${it.chipCol}">${escH(it.chip)}</span>`:''}
+    ${it.wa?`<a class="md-wa" href="${it.wa}" target="zittano_whatsapp">💬</a>`:''}
+  </div>`).join('');
+}
+
+async function mdAnotar(){
+  const inp=document.getElementById('md-nota');
+  const texto=(inp&&inp.value||'').trim();
+  if(!texto) return;
+  const item={id:'chk-'+Date.now(), gestor:mdQuien(), texto, hecho:false};
+  const {error}=await SB.from('checklist_personal').insert(item);
+  if(error){ toast('No se pudo guardar','err'); return; }
+  checklistData.push(item);
+  inp.value='';
+  toast('📝 Anotado','ok');
+  renderMdPendientes();
+}
+
+async function renderMdPendientes(){
+  const w=document.getElementById('md-pendientes'); if(!w) return;
+  const quien=mdQuien();
+  if(!checklistData.length || checklistData[0].gestor!==quien){
+    const {data}=await SB.from('checklist_personal').select('*').eq('gestor',quien).order('created_at',{ascending:true});
+    checklistData=data||[];
+  }
+  const abiertos=checklistData.filter(x=>!x.hecho);
+  if(!abiertos.length){ w.innerHTML='<div class="md-vacio">No tenés nada anotado</div>'; return; }
+  w.innerHTML = abiertos.map(x=>`<div class="md-it">
+    <button class="md-ok" onclick="mdTachar('${escJS(x.id)}')" title="Marcar como hecho">✓</button>
+    <div class="i-txt"><div class="i-nom" style="font-weight:600">${escH(x.texto)}</div></div>
+  </div>`).join('');
+}
+
+async function mdTachar(id){
+  const item=checklistData.find(x=>x.id===id); if(!item) return;
+  item.hecho=true;
+  await SB.from('checklist_personal').update({hecho:true}).eq('id',id);
+  toast('✅ Listo','ok');
+  renderMdPendientes();
+  if(typeof renderChecklist==='function') renderChecklist();
+}
 
 // ════════════════════════════════════════
 // CHECKLIST PERSONAL — post-its de colores
