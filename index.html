@@ -547,7 +547,10 @@ tr.row-int{background:#fff7ed!important;}
 .welcome-card .wc-saludo{font-family:"DM Serif Display",serif;font-size:25px;font-weight:400;color:#fff;margin-bottom:14px;}
 .welcome-card .wc-emoji{font-size:52px;margin-bottom:16px;display:block;}
 .welcome-card .wc-quote{font-size:18px;font-weight:600;color:#fff;line-height:1.6;margin-bottom:10px;font-style:italic;}
+.welcome-card .wc-kicker{font-size:10.5px;font-weight:800;letter-spacing:2.2px;color:#e8c47a;margin-bottom:10px;}
+.welcome-card .wc-texto{font-size:14px;color:rgba(255,255,255,.72);line-height:1.62;margin-bottom:10px;text-align:left;max-width:380px;margin-left:auto;margin-right:auto;}
 .welcome-card .wc-author{font-size:12px;color:rgba(255,255,255,.4);margin-bottom:28px;}
+.welcome-card .wc-author:empty{margin-bottom:18px;}
 .wc-resumen-label{font-size:11.5px;font-weight:700;color:rgba(255,255,255,.4);letter-spacing:1.5px;margin-bottom:12px;}
 .wc-resumen-stats{display:flex;justify-content:center;gap:24px;margin-bottom:28px;flex-wrap:wrap;}
 .wc-rstat{display:flex;flex-direction:column;align-items:center;}
@@ -709,6 +712,8 @@ tr.row-int{background:#fff7ed!important;}
 .welcome-card .wc-saludo{font-family:"Pacifico",cursive;color:var(--rosa);font-size:30px;}
 .welcome-card .wc-saludo span{color:var(--rosa)!important;}
 .welcome-card .wc-quote{color:#2B3A4A;}
+.welcome-card .wc-texto{color:#4A6276;}
+.welcome-card .wc-kicker{color:var(--rosa);}
 .welcome-card .wc-author{color:#5B7A93;}
 .wc-resumen-label{color:#5B7A93;}
 .wc-rstat span{color:#5B7A93;}
@@ -3068,6 +3073,86 @@ function initApp(){
   }, 180000); // 3 minutos
 }
 
+/* ══════════════════════════════════════════════════════════════════
+   TARJETA DEL DÍA — rota entre 5 cosas distintas para que no canse.
+   Cada día toca un tipo diferente y dentro del tipo va avanzando,
+   así una chica que entra todos los días no ve lo mismo dos veces
+   en meses. Todo el contenido está acá adentro: no pide internet
+   ni ninguna clave, así que nunca se rompe ni queda en blanco.
+   ══════════════════════════════════════════════════════════════════ */
+
+/* 1) EL DATO DEL OFICIO — sacado de los SOPs del equipo, no inventado */
+const TD_OFICIO = [
+  {t:'Ley Tajani: la palabra es "exclusivamente"', d:'La excepción corre solo si el padre o el abuelo tuvo, o tenía al morir, ÚNICAMENTE la ciudadanía italiana. Si el ascendiente también era argentino, el caso queda afuera.'},
+  {t:'CNE con varias fechas: frená', d:'Si el CNE dice doble nacionalidad o tiene más de una fecha, pasáselo a Ger antes de prometerle nada al cliente. Ahí se define si entra o no.'},
+  {t:'Ciudadanía recién otorgada: primero el pasaporte', d:'Pasaporte y después la inscripción en AIRE. En ese orden el pasaporte sale antes.'},
+  {t:'Bisnietos: nunca consulta', d:'A bisnietos y generaciones posteriores no se les ofrece consulta ni videollamada, y no entran en mensajes de reactivación. Van directo a juicio con Ger (Ley 74/2025).'},
+  {t:'Una sola ficha por cliente', d:'Cuando el sistema avisa que esa persona ya tiene ficha, ACEPTAR completa la que ya existe. No se pisa nada: notas, etiquetas, documentación, pagos y la fecha original quedan igual.'},
+  {t:'Quién saca qué turno', d:'Los turnos consulares los saca Belu. Las chicas sacan turnos de pasaporte y de CIE.'},
+  {t:'Traducciones: siempre por mail a Belu', d:'Asunto "COTIZACIÓN TRADUCCIONES (tu nombre) - cte (apellido)". Nunca se contacta directo a la traductora.'},
+  {t:'Actas o partidas sueltas', d:'Las atiende Belu directo. Se le pasa al cliente su WhatsApp y listo.'},
+  {t:'Si en la consulta no le corresponde, se devuelve', d:'La consulta de reconstrucción se descuenta de los honorarios finales. Y si en la consulta se ve que no le corresponde la ciudadanía, se le devuelve lo que abonó.'},
+  {t:'La carpeta dura 10 años', d:'Bisnietos o tataranietos con actas en camino: conviene esperar. Como mucho, dejar listas las actas y el CNE sin traducir.'},
+  {t:'El portal lo ve el cliente', d:'Lo que tildás en la documentación de la ficha es exactamente lo que el cliente ve en seguimiento.zittano.com.ar. Tildá cuando esté hecho de verdad.'},
+  {t:'Las consultas se graban', d:'Se graban con Fathom, siempre avisándole al cliente. Sirve para no tomar nota a las corridas y para repasar lo que quedó pendiente.'},
+  {t:'Uruguay pide antigüedad', d:'Para presentar la carpeta en el Consulado de Uruguay hay que acreditar al menos 6 meses de antigüedad con servicios y cédula.'},
+  {t:'Antes de preguntar, el Bot', d:'Preguntale primero al Bot Zittano: contesta con los criterios de Belu y los SOPs. Si no está la respuesta ahí, ahí sí consultá a Belu — y lo que conteste se suma al documento.'}
+];
+
+/* 2) PARA VENDER MEJOR — criterios de Belu + oficio de venta */
+const TD_VENTA = [
+  {t:'Venta diferida, venta perdida', d:'Si el cliente quiere esperar para hacer todo junto, proponele arrancar ya con lo primero. Lo que se patea para más adelante, muchas veces no vuelve.'},
+  {t:'Cuando dice que sí, dejá de explicar', d:'Apenas el cliente quiere avanzar, pasá a poner fecha. Más información después del "sí" solo abre dudas nuevas.'},
+  {t:'No avanza por plata: preguntá más', d:'En vez de bajar el precio, preguntá más del caso y ofrecé algo: cuotas, o arrancar solo con una parte (por ejemplo los codici fiscali).'},
+  {t:'No esperes a toda la familia', d:'Si quieren ir juntos al pasaporte, arrancá con quien ya puede. Esperar a que estén todos listos frena a los que sí estaban.'},
+  {t:'El seguimiento es la venta', d:'La mayoría de las ventas no se pierden por precio: se pierden porque nadie volvió a escribir. Un mensaje a los 3 días vale más que el mejor argumento.'},
+  {t:'Preguntá antes de presupuestar', d:'Cuanto más sabés del caso, más corto es el presupuesto y más fácil el sí. Un presupuesto largo suele ser una consulta mal hecha.'},
+  {t:'Poné el precio sin pedir perdón', d:'Decí el número, callate y esperá. El primero que habla después del precio suele ser el que negocia contra sí mismo.'},
+  {t:'Vendé el resultado, no el trámite', d:'Nadie quiere una carpeta con actas. Quieren el pasaporte en la mano y poder vivir, estudiar o trabajar en Europa. Hablales de eso.'},
+  {t:'La objeción es información', d:'Cuando el cliente pone un pero, no te está diciendo que no: te está diciendo qué le falta para decir que sí. Agradecelo y preguntá.'},
+  {t:'El que escucha, cierra', d:'En una consulta buena habla más el cliente que vos. Si terminaste agotada de hablar, probablemente vendiste menos.'},
+  {t:'Dale una fecha concreta', d:'"Te mando el presupuesto hoy a la tarde" cierra más que "te lo mando en estos días". Lo vago se olvida.'},
+  {t:'Los precios suben en enero', d:'Es un motivo real para arrancar ahora, no un apriete: "si arrancás antes del 31/12 te queda con precios 2026".'}
+];
+
+/* 3) UN DÍA COMO HOY — efemérides lindas, con preferencia italiana y argentina.
+      La clave es el día y el mes. Si hoy no hay nada, sale una buena del mundo. */
+const TD_EFEMERIDES = {
+  '01/01':{t:'Nace la Constitución italiana','d':'En 1948 entró en vigor la Constitución de la República Italiana, escrita después de la guerra por una asamblea elegida por el pueblo.'},
+  '07/01':{t:'Cumple años el tricolore','d':'En 1797, en Reggio Emilia, se adoptó por primera vez la bandera verde, blanca y roja. Italia la celebra cada 7 de enero.'},
+  '11/02':{t:'Nace el Vaticano','d':'En 1929 se firmaron los Pactos de Letrán y la Ciudad del Vaticano pasó a ser el Estado más chico del mundo.'},
+  '06/03':{t:'Nace Miguel Ángel','d':'En 1475 nacía en Caprese el hombre que después pintaría la Capilla Sixtina y esculpiría el David.'},
+  '13/03':{t:'Un Papa argentino','d':'En 2013 Jorge Bergoglio fue elegido Papa y tomó el nombre de Francisco: el primer latinoamericano en el cargo.'},
+  '17/03':{t:'Nace Italia','d':'En 1861 se proclamó el Reino de Italia y el país quedó unificado. Hoy es el Día de la Unidad Nacional.'},
+  '21/04':{t:'Cumpleaños de Roma','d':'Según la tradición, Roma fue fundada un 21 de abril del 753 a.C. La ciudad lo festeja todos los años.'},
+  '15/04':{t:'Nace Leonardo','d':'En 1452 nacía Leonardo da Vinci en un pueblito de Toscana. Pintor, ingeniero, anatomista: curiosidad pura.'},
+  '25/05':{t:'La Revolución de Mayo','d':'En 1810 arrancaba en Buenos Aires el camino a la independencia argentina.'},
+  '02/06':{t:'Italia se vuelve República','d':'En 1946 los italianos votaron en referéndum dejar atrás la monarquía. Fue la primera vez que las mujeres italianas votaron a nivel nacional.'},
+  '29/06':{t:'México 86','d':'En 1986 Argentina salía campeona del mundo en el Azteca.'},
+  '09/07':{t:'Doble fiesta','d':'En 1816 Argentina declaraba su independencia en Tucumán. Y en 2006, un 9 de julio, Italia salía campeona del mundo en Berlín.'},
+  '11/07':{t:'España 82','d':'En 1982 Italia ganaba el Mundial con aquel grito de Tardelli que todavía se repite.'},
+  '14/08':{t:'Ferragosto','d':'Mitad de agosto: Italia entera para de trabajar y se va al mar. Si un trámite no avanza en agosto, por algo es.'},
+  '20/09':{t:'Roma, capital','d':'En 1870 las tropas italianas entraron por la Porta Pia y Roma se convirtió en la capital del país.'},
+  '04/10':{t:'San Francisco de Asís','d':'Patrono de Italia. En Asís, su pueblo, todavía se puede caminar por las mismas calles de piedra del siglo XIII.'},
+  '31/10':{t:'Se abre la Sixtina','d':'En 1512 Miguel Ángel terminó la bóveda de la Capilla Sixtina después de cuatro años pintando boca arriba.'},
+  '10/12':{t:'Derechos humanos','d':'En 1948 la ONU aprobó la Declaración Universal de los Derechos Humanos. Treinta artículos que siguen siendo la base de todo.'},
+  '18/12':{t:'Qatar 2022','d':'En 2022 Argentina salía campeona del mundo después de 36 años.'},
+  '25/12':{t:'Natale','d':'En Italia la Navidad empieza el 8 de diciembre con el árbol y termina el 6 de enero con la Befana. Un mes entero.'}
+};
+
+/* Cuando el día no tiene efeméride, sale una buena del mundo */
+const TD_MUNDO = [
+  {t:'El agujero de ozono se está cerrando','d':'Después de que el mundo entero prohibiera los gases que lo causaban, la ONU proyecta que la capa de ozono se recupere en las próximas décadas. Es la prueba de que cuando se decide algo junto, funciona.'},
+  {t:'La viruela ya no existe','d':'Es la única enfermedad humana que la humanidad erradicó por completo. Se declaró en 1980, después de una campaña de vacunación casa por casa en medio mundo.'},
+  {t:'Se vive mucho más que antes','d':'La expectativa de vida en el mundo creció más de veinte años desde mediados del siglo pasado. Nunca hubo tantos abuelos conociendo a sus nietos.'},
+  {t:'Mueren muchos menos chicos','d':'La mortalidad infantil en el mundo se redujo a menos de la mitad desde 1990, según UNICEF. Millones de familias que antes perdían un hijo, hoy no.'},
+  {t:'La energía del sol es la más barata','d':'La electricidad solar pasó de ser carísima a ser la fuente de energía más barata de la historia en apenas una década.'},
+  {t:'Volvieron los tigres','d':'En 2016 se anunció que la población de tigres salvajes había crecido por primera vez en cien años. Se puede revertir.'},
+  {t:'Italia es la más premiada','d':'Italia es el país con más sitios declarados Patrimonio de la Humanidad por la UNESCO. Cada cliente que mandás para allá va a uno de ellos sin saberlo.'},
+  {t:'Hay más gente que sabe leer que nunca','d':'Hace doscientos años leía menos de una de cada diez personas en el mundo. Hoy leen más de ocho de cada diez.'},
+  {t:'Las ballenas volvieron','d':'La jorobada estuvo al borde de desaparecer por la caza. Después de prohibirla, la mayoría de sus poblaciones se recuperó tanto que salieron de la lista de especies en peligro.'}
+];
+
 const MENSAJES_DIA = [
   {emoji:'🌅', quote:'Cada día es una nueva oportunidad de hacer algo que valga la pena.', autor:'— Desconocido'},
   {emoji:'💪', quote:'El éxito no es la clave de la felicidad. La felicidad es la clave del éxito.', autor:'— Albert Schweitzer'},
@@ -3113,7 +3198,7 @@ async function cargarResumenUltimoDia(colorPersona){
   if(!wrap || !curG) return;
 
   try{
-    let qC = SB.from(TB).select('fecha,fecha_concluido');
+    let qC = SB.from(TB).select('fecha,fecha_concluido,ultima_actividad,tags');
     let qI = SB.from('ingresos').select('fecha');
     if(curG !== 'Belén'){ qC = qC.eq('gestor',curG); qI = qI.eq('gestor',curG); }
     const [{data:clientesData}, {data:ingresosData2}] = await Promise.all([qC, qI]);
@@ -3123,8 +3208,15 @@ async function cargarResumenUltimoDia(colorPersona){
     const suma = (k,campo) => { if(!k || k>=hoyKey) return; (porDia[k]=porDia[k]||{nuevos:0,concluidos:0,ingresos:0})[campo]++; };
 
     (clientesData||[]).forEach(c=>{
-      suma(c.fecha,'nuevos');
-      suma(c.fecha_concluido,'concluidos');
+      // La fecha de alta de la ficha viene como 08/06/2026 y la de los ingresos como
+      // 2026-06-08. Sin unificarlas nunca caían en el mismo día y "clientes nuevos"
+      // no aparecía jamás en esta tarjeta.
+      suma(_isoFecha(c.fecha),'nuevos');
+      // Los casos terminados se marcan con etiqueta (Cerrado / Finalizado), no con el
+      // campo fecha_concluido, que está vacío en las 758 fichas. Se usa la última
+      // actividad como el día en que se cerró.
+      const cerrada = Array.isArray(c.tags) && c.tags.some(t=>t==='Cerrado'||t==='Finalizado');
+      if(cerrada) suma(_isoFecha(c.fecha_concluido)||_isoFecha(c.ultima_actividad),'concluidos');
     });
     (ingresosData2||[]).forEach(r=> suma(r.fecha,'ingresos'));
 
@@ -3142,7 +3234,7 @@ async function cargarResumenUltimoDia(colorPersona){
 
     const stats = [];
     if(d.nuevos>0) stats.push({n:d.nuevos, t:d.nuevos===1?'cliente nuevo':'clientes nuevos'});
-    if(d.concluidos>0) stats.push({n:d.concluidos, t:d.concluidos===1?'caso concluido':'casos concluidos'});
+    if(d.concluidos>0) stats.push({n:d.concluidos, t:d.concluidos===1?'caso cerrado':'casos cerrados'});
     if(d.ingresos>0) stats.push({n:d.ingresos, t:d.ingresos===1?'ingreso cargado':'ingresos cargados'});
     if(!stats.length) return;
 
@@ -3158,6 +3250,7 @@ function showWelcome(){
   const hoy = new Date();
   const diaDelAnio = Math.floor((hoy - new Date(hoy.getFullYear(),0,0)) / 86400000);
   const msg = MENSAJES_DIA[diaDelAnio % MENSAJES_DIA.length];
+  const tarj = tarjetaDelDia(diaDelAnio, hoy);
   const dias = ['Domingo','Lunes','Martes','Miércoles','Jueves','Viernes','Sábado'];
   const meses = ['enero','febrero','marzo','abril','mayo','junio','julio','agosto','septiembre','octubre','noviembre','diciembre'];
   const fechaStr = dias[hoy.getDay()] + ', ' + hoy.getDate() + ' de ' + meses[hoy.getMonth()];
@@ -3174,18 +3267,91 @@ function showWelcome(){
       <div class="wc-day">✦ ${fechaStr} ✦</div>
       <div class="wc-bar"><div class="wc-bar-fill" style="background:linear-gradient(90deg,${colorPersona},${colorPersona}aa)"></div></div>
       <div class="wc-saludo">${saludo}, <span style="color:${colorPersona}">${curG}</span> 👋</div>
-      <span class="wc-emoji">${msg.emoji}</span>
-      <div class="wc-quote">"${msg.quote}"</div>
-      <div class="wc-author">${msg.autor}</div>
+      <span class="wc-emoji">${tarj.emoji}</span>
+      <div class="wc-kicker">${tarj.kicker}</div>
+      <div class="wc-quote"${tarj.cursiva?'':' style="font-style:normal"'}>${tarj.titulo}</div>
+      ${tarj.texto?`<div class="wc-texto">${tarj.texto}</div>`:''}
+      <div class="wc-author">${tarj.pie}</div>
       <div id="wc-resumen"></div>
       <button class="wc-btn" onclick="closeWelcome()" style="background:linear-gradient(135deg,${colorPersona},${colorPersona}cc)">¡Empecemos! →</button>
       <span class="wc-skip" onclick="closeWelcome()">Cerrar</span>
     </div>`;
   document.body.appendChild(overlay);
   cargarResumenUltimoDia(colorPersona);
+  if(tarj.logros) cargarLogrosDelAnio();
 
-  // Auto-cerrar a los 5 segundos
-  setTimeout(closeWelcome, 7000);
+  // Antes se cerraba sola a los 7 segundos, que no alcanza para leer un dato.
+  // Ahora da 16 segundos y, si la chica tiene el mouse encima leyendo, espera.
+  let cerrarT = setTimeout(closeWelcome, 16000);
+  overlay.addEventListener('mouseenter', ()=>clearTimeout(cerrarT));
+  overlay.addEventListener('mouseleave', ()=>{ cerrarT = setTimeout(closeWelcome, 5000); });
+}
+
+/* "Lo que venimos haciendo": el único bloque con números reales de la base.
+   Cuenta familias cerradas, no frases. Si todavía no hay nada que contar,
+   la tarjeta se reemplaza por una frase y no inventa ningún número. */
+async function cargarLogrosDelAnio(){
+  const elT=document.querySelector('#welcome-overlay .wc-quote');
+  const elD=document.querySelector('#welcome-overlay .wc-texto');
+  const fallback=()=>{
+    if(elT) elT.textContent='Cada carpeta que cerramos es una familia que vuelve a Europa.';
+    if(elD) elD.textContent='';
+  };
+  try{
+    let q=SB.from(TB).select('tags,ultima_actividad,fecha_concluido');
+    if(curG!=='Belén') q=q.eq('gestor',curG);
+    const {data,error}=await q;
+    if(error||!data) return fallback();
+    const anio=new Date().getFullYear();
+    let total=0, esteAnio=0;
+    data.forEach(c=>{
+      if(!Array.isArray(c.tags)) return;
+      if(!c.tags.some(t=>t==='Cerrado'||t==='Finalizado')) return;
+      total++;
+      const f=_isoFecha(c.fecha_concluido)||_isoFecha(c.ultima_actividad);
+      if(f && Number(f.slice(0,4))===anio) esteAnio++;
+    });
+    if(!total) return fallback();
+    const quien = curG==='Belén' ? 'con Zittano' : 'con vos';
+    if(elT) elT.textContent = (esteAnio||total)+' familias cerraron su trámite '+quien;
+    const cola = 'Cada una es una familia que ahora puede vivir, estudiar o trabajar en Europa.';
+    if(elD) elD.textContent = (esteAnio && esteAnio<total)
+      ? 'Son las de '+anio+'. Desde que arrancó el sistema llevamos '+total+'. '+cola
+      : cola;
+  }catch(e){ fallback(); }
+}
+
+/* Elige qué mostrar hoy. Cinco tipos que se van turnando día por día:
+   dato del oficio → para vos → el mundo → vender mejor → lo que lograron.
+   Dentro de cada tipo también avanza, así no se repite el mismo dato
+   hasta que no pasaron todos. */
+function tarjetaDelDia(diaDelAnio, hoy){
+  // Si hoy pasó algo lindo un día como hoy, eso gana: tiene sentido solo en su fecha.
+  // Si lo dejábamos en la rueda, el 18 de diciembre tenía una chance en cinco de salir.
+  const clave = String(hoy.getDate()).padStart(2,'0')+'/'+String(hoy.getMonth()+1).padStart(2,'0');
+  const ef = TD_EFEMERIDES[clave];
+  if(ef) return {emoji:'📅', kicker:'UN DÍA COMO HOY', titulo:ef.t, texto:ef.d, pie:'', cursiva:false};
+
+  const tipo = diaDelAnio % 5;
+  const vuelta = Math.floor(diaDelAnio / 5);
+
+  if(tipo===0){
+    const x = TD_OFICIO[vuelta % TD_OFICIO.length];
+    return {emoji:'🧠', kicker:'EL DATO DEL DÍA', titulo:x.t, texto:x.d, pie:'De los SOPs de Zittano', cursiva:false};
+  }
+  if(tipo===1){
+    const m = MENSAJES_DIA[diaDelAnio % MENSAJES_DIA.length];
+    return {emoji:m.emoji, kicker:'PARA VOS', titulo:'"'+m.quote+'"', texto:'', pie:m.autor, cursiva:true};
+  }
+  if(tipo===2){
+    const b = TD_MUNDO[vuelta % TD_MUNDO.length];
+    return {emoji:'🌍', kicker:'UNA BUENA DEL MUNDO', titulo:b.t, texto:b.d, pie:'', cursiva:false};
+  }
+  if(tipo===3){
+    const x = TD_VENTA[vuelta % TD_VENTA.length];
+    return {emoji:'💼', kicker:'PARA VENDER MEJOR', titulo:x.t, texto:x.d, pie:'', cursiva:false};
+  }
+  return {emoji:'🏆', kicker:'LO QUE VENIMOS HACIENDO', titulo:'Cargando…', texto:'', pie:'', cursiva:false, logros:true};
 }
 
 function closeWelcome(){
