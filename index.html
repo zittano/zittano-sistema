@@ -2307,6 +2307,20 @@ renderConsulados();
 </div>
 </div>
 
+<div class="seg-modal-bg" id="lead-paso" onclick="if(event.target===this)cerrarPasoLead()">
+  <div class="seg-modal">
+    <h3>📆 Cuándo le volvés a escribir</h3>
+    <div id="paso-nom" style="font-size:13px;color:var(--gr);margin-bottom:12px"></div>
+    <div id="paso-chips" class="ct-chips" style="margin-bottom:12px"></div>
+    <label>U otra fecha</label>
+    <input type="date" id="paso-fecha" style="width:100%;padding:10px;border:1px solid var(--bo);border-radius:9px;font-family:inherit;font-size:14px">
+    <div class="seg-modal-actions">
+      <button class="seg-modal-cancel" onclick="cerrarPasoLead()">Cancelar</button>
+      <button class="seg-modal-send" onclick="guardarPasoLead(document.getElementById('paso-fecha').value)">Guardar</button>
+    </div>
+  </div>
+</div>
+
 <div class="seg-modal-bg" id="lead-motivo-bg">
   <div class="seg-modal">
     <h3>❌ No avanzó</h3>
@@ -10186,9 +10200,35 @@ const leadHoras = f => (Date.now() - new Date(f).getTime()) / 36e5;
 
 // Frenado: nuevo sin contactar hace +48 hs, o contactado sin consulta hace +7 días
 function leadFrenado(l){
+  if(LEADS_V3 && l.proximo_contacto && ['contactado','consulta'].includes(l.estado)) return pasoVencido(l) && l.proximo_contacto < isoLocal(new Date(Date.now()-3*864e5));
   if(l.estado==='nuevo') return leadHoras(l.created_at) > 48;
   if(l.estado==='contactado'){ const sg=leadSeg(l); return leadHoras(sg.at||l.contactado_at||l.created_at) > 24*7 && sg.n<3; }
   return false;
+}
+
+/* ── Próximo paso: todo lead abierto tiene una fecha en la que se le vuelve a escribir.
+   Se pone sola al escribirle (2, 5 y 7 días) y se cambia con un toque. ── */
+let LEADS_V3=false, pasoLeadId=null;
+const enCurso = l => ['contactado','consulta'].includes(l.estado);
+const pasoVencido = l => !!l.proximo_contacto && l.proximo_contacto <= isoLocal(new Date());
+const sinPaso = l => LEADS_V3 && enCurso(l) && !l.proximo_contacto && consultaPasada(consultaLead(l.id));
+const pasoHoy = l => LEADS_V3 && enCurso(l) && pasoVencido(l);
+function fechaEnDias(n){ const d=new Date(); d.setDate(d.getDate()+n); while(d.getDay()===0||d.getDay()===6) d.setDate(d.getDate()+1); return isoLocal(d); }
+function pasoTxt(iso){ const h=isoLocal(new Date()); const [y,m,d]=iso.split('-').map(Number); if(iso===h) return 'hoy'; return (iso<h?'vencido, era el ':'el ')+d+'/'+m; }
+function abrirPasoLead(id){
+  const l=allLeads.find(x=>x.id===id); if(!l) return; pasoLeadId=id;
+  document.getElementById('paso-nom').textContent=l.nombre||'';
+  document.getElementById('paso-fecha').value=l.proximo_contacto||''; document.getElementById('paso-fecha').min=isoLocal(new Date());
+  document.getElementById('paso-chips').innerHTML=[['Mañana',1],['En 3 días',3],['En 1 semana',7],['En 15 días',15],['En 1 mes',30]].map(([t,n])=>`<button class="ct-chip" onclick="guardarPasoLead('${fechaEnDias(n)}')">${t}</button>`).join('');
+  document.getElementById('lead-paso').classList.add('on');
+}
+function cerrarPasoLead(){ document.getElementById('lead-paso').classList.remove('on'); }
+async function guardarPasoLead(iso){
+  const l=allLeads.find(x=>x.id===pasoLeadId); if(!l) return;
+  if(!iso){ toast('Elegí una fecha','err'); return; }
+  const {error}=await SB.from('leads').update({proximo_contacto:iso, actualizado_at:new Date().toISOString()}).eq('id',l.id);
+  if(error){ toast('Error: '+error.message,'err'); return; }
+  l.proximo_contacto=iso; cerrarPasoLead(); renderLeads(); toast('📆 Te lo recuerdo '+pasoTxt(iso),'ok');
 }
 
 async function loadLeads(){
@@ -10283,11 +10323,12 @@ function renderLeads(){
   }
   const grupos = [
     {t:'Para escribir hoy', f:l=>l.estado==='nuevo'},
-    {t:'En curso',          f:l=>['contactado','consulta'].includes(l.estado)},
+    {t:'📆 Hoy les volvés a escribir', f:pasoHoy},
+    {t:'En curso',          f:l=>enCurso(l) && !pasoHoy(l)},
     {t:'Cerrados',          f:l=>['avanzo','no_avanzo'].includes(l.estado)},
   ];
   wrap.innerHTML = grupos.map(gr => {
-    const items = lista.filter(gr.f).sort((a,b)=>(leadFrenado(b)-leadFrenado(a)) || (a.created_at<b.created_at?1:-1));
+    const items = lista.filter(gr.f).sort((a,b)=>(sinPaso(b)-sinPaso(a)) || (leadFrenado(b)-leadFrenado(a)) || (a.created_at<b.created_at?1:-1));
     if(!items.length) return '';
     return `<div style="font-size:13px;font-weight:700;color:var(--gr);text-transform:uppercase;letter-spacing:.5px;margin:18px 0 9px">${gr.t} · ${items.length}</div>
       <div style="display:flex;flex-direction:column;gap:8px">${items.map(filaLead).join('')}</div>`;
@@ -10312,6 +10353,7 @@ function filaLead(l){
     ['⚡ Respuestas rápidas', `respuestasLead('${l.id}')`],
     ['📄 Armar presupuesto', `presupuestoDesdeLead('${l.id}')`],
     abierto && l.estado!=='nuevo' ? ['🔁 Mandar seguimiento', `seguimientoLead('${l.id}')`] : null,
+    LEADS_V3 && enCurso(l) ? ['📆 Cambiar próximo contacto', `abrirPasoLead('${l.id}')`] : null,
     cons && !consPas ? ['🔔 Recordar consulta', `recordarConsultaLead('${l.id}')`] : null,
     form ? ['📋 Ver formulario', `verFormLead('${l.id}')`] : null,
   ].filter(Boolean);
@@ -10320,7 +10362,7 @@ function filaLead(l){
       <div style="font-size:14px;font-weight:700;color:var(--grd)">${frenado?'🔴 ':''}${escH(l.nombre)}${l.tramite?`<span style="font-size:10.5px;font-weight:800;padding:2px 7px;border-radius:6px;margin-left:6px;letter-spacing:.3px;background:${l.tramite==='AIRE'?'#e0f2fe':l.tramite==='RECO'?'#fef3c7':'#f1f5f9'};color:${l.tramite==='AIRE'?'#0369a1':l.tramite==='RECO'?'#92400e':'#475569'}">${escH(l.tramite)}</span>`:''}${quien}</div>
       <div style="font-size:12px;color:var(--gr);margin-top:2px">${escH(l.tramite)} · ${escH(l.canal||'')} · ${f} · derivó ${escH(l.derivado_por)}${l.motivo?' · '+escH(l.motivo):''}</div>
       ${l.nota?`<div style="font-size:12.5px;color:var(--grd);margin-top:5px;background:var(--grl);border-radius:7px;padding:6px 9px">${escH(l.nota)}</div>`:''}
-      <div>${cons?chip('📅 Consulta: '+textoConsulta(cons), consPas?'#f1f5f9':'#e0f5fa', consPas?'#64748b':'#0e6f86'):''}${form?chip('📋 Formulario completo','#ecfdf5','#047857',`verFormLead('${l.id}')`):''}${sg.n?chip('🔁 Seguimiento '+sg.n+'/3'+(sg.at?' · '+haceTxt(sg.at):''),'#f5f3ff','#6d28d9'):''}</div>
+      <div>${cons?chip('📅 Consulta: '+textoConsulta(cons), consPas?'#f1f5f9':'#e0f5fa', consPas?'#64748b':'#0e6f86'):''}${form?chip('📋 Formulario completo','#ecfdf5','#047857',`verFormLead('${l.id}')`):''}${sg.n?chip('🔁 Seguimiento '+sg.n+'/3'+(sg.at?' · '+haceTxt(sg.at):''),'#f5f3ff','#6d28d9'):''}${LEADS_V3&&enCurso(l)?(l.proximo_contacto?chip('📆 Próximo contacto: '+pasoTxt(l.proximo_contacto), pasoVencido(l)?'#fee2e2':'#eef3fb', pasoVencido(l)?'#b91c1c':'#123a8c',`abrirPasoLead('${l.id}')`):sinPaso(l)?chip('⚠️ Sin próximo paso: elegí fecha','#fff4d6','#8a5a00',`abrirPasoLead('${l.id}')`):''):''}</div>
     </div>
     <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap">
       <span style="font-size:11px;font-weight:700;padding:4px 10px;border-radius:20px;background:${e.bg};color:${e.c}">${e.t}</span>
@@ -10357,6 +10399,7 @@ function renderTableroLeads(lista){
     ${card('Con consulta', cons, pct(cons,tot)+' de los derivados')}
     ${card('Avanzaron', av, pct(av,tot)+' de los derivados', '#009246')}
     ${card('Frenados', fren, 'sin movimiento', fren?'#CE2B37':'')}
+    ${LEADS_V3?card('Sin próximo paso', n(sinPaso), 'nadie los va a llamar', n(sinPaso)?'#8a5a00':''):''}
   </div>`;
   if(curG==='Belén' && tot){
     const fila = g => { const s=lista.filter(l=>l.asignada_a===g); const a=s.filter(l=>l.estado==='avanzo').length;
@@ -10376,7 +10419,7 @@ function renderTableroLeads(lista){
     const canales=[...new Set(lista.map(l=>l.canal||'Sin dato'))].sort();
     const filaC = c => { const s=lista.filter(l=>(l.canal||'Sin dato')===c); const cn=s.filter(l=>['consulta','avanzo'].includes(l.estado)).length; const a=s.filter(l=>l.estado==='avanzo').length; const tasa=s.length?a/s.length:0;
       // Los nombres cortos que guarda Derivar se muestran como los lee Belu
-      const CANAL_TXT={Pauta:'📣 Anuncio',Instagram:'📸 Instagram',Base:'🔁 Ya era cliente',Referido:'🤝 Recomendado',Tanometro:'🧪 Hizo el test','No sabe':'❓ No sé',WhatsApp:'💬 WhatsApp'};
+      const CANAL_TXT={Pauta:'📣 Anuncio',Instagram:'📸 Instagram',Base:'🔁 Ya era cliente',Referido:'🤝 Recomendado',Web:'🌐 Página web',Tanometro:'🧪 Hizo el test','No sabe':'❓ No sé',WhatsApp:'💬 WhatsApp'};
       return `<tr><td style="padding:8px 10px;font-weight:700">${escH(CANAL_TXT[c]||c)}</td>
         <td style="padding:8px 10px;text-align:right">${s.length}</td><td style="padding:8px 10px;text-align:right">${cn}</td><td style="padding:8px 10px;text-align:right">${a}</td>
         <td style="padding:8px 10px;text-align:right"><div style="display:flex;align-items:center;gap:8px;justify-content:flex-end"><div style="width:70px;height:7px;background:var(--grl);border-radius:4px;overflow:hidden"><div style="width:${Math.round(tasa*100)}%;height:100%;background:#009246"></div></div><b>${pct(a,s.length)}</b></div></td></tr>`; };
@@ -10386,6 +10429,12 @@ function renderTableroLeads(lista){
       <table style="width:100%;border-collapse:collapse;font-size:13px">
       <thead><tr style="border-bottom:1px solid var(--bo)"><th style="padding:8px 10px;text-align:left;font-size:11px;color:var(--gr);font-weight:600">Canal</th>${th2('Derivados')}${th2('Consulta')}${th2('Avanzaron')}${th2('Tasa de cierre')}</tr></thead>
       <tbody>${canales.map(filaC).join('')}</tbody></table></div>`;
+    const perd=lista.filter(l=>l.estado==='no_avanzo'), porMot={};
+    perd.forEach(l=>{ const k=(l.motivo||'').split(' — ')[0].trim()||'Sin motivo'; porMot[k]=(porMot[k]||0)+1; });
+    html += `<div style="background:var(--wh);border:1px solid var(--bo);border-radius:12px;margin:10px 0 4px;padding:10px 12px">
+      <div style="font-size:12px;font-weight:700;color:var(--gr);text-transform:uppercase;letter-spacing:.4px;margin-bottom:8px">Por qué se pierden · ${perd.length}</div>
+      ${perd.length?Object.entries(porMot).sort((a,b)=>b[1]-a[1]).map(([k,n])=>`<div style="display:flex;align-items:center;gap:10px;font-size:13px;margin:5px 0"><span style="flex:0 0 170px;font-weight:600">${escH(k)}</span><span style="flex:1;height:8px;border-radius:4px;background:var(--grl);overflow:hidden"><i style="display:block;height:100%;width:${Math.round(n/perd.length*100)}%;background:#CE2B37"></i></span><b style="width:70px;text-align:right">${n} · ${pct(n,perd.length)}</b></div>`).join(''):'<div style="font-size:13px;color:var(--gr)">Todavía nadie marcó un lead como "No avanzó". Se marca con la ❌.</div>'}
+    </div>`;
   }
   box.innerHTML = html;
 }
@@ -10641,6 +10690,7 @@ let LEADS_V2=false, FORMS_OK=false, FORMS={}, EQUIPO={}, EQUIPO_OK=false;
 const FORM_URL='https://zittano.github.io/zittano-sistema/formulario.html';
 const CONSULTA_PRECIO={RECO:90000, AIRE:35000, Otro:50000};
 async function detectarLeadsV2(){
+  LEADS_V3 = !!allLeads.length && ('proximo_contacto' in allLeads[0]);
   if(allLeads.length) { LEADS_V2 = ('consulta_at' in allLeads[0]) && ('seguimientos' in allLeads[0]); return; }
   const {error}=await SB.from('leads').select('consulta_at,seguimientos').limit(1); LEADS_V2=!error;
 }
@@ -10779,6 +10829,7 @@ function leadSeg(l){
 }
 function segToca(l){
   if(l.estado!=='contactado' || consultaLead(l.id)) return false;
+  if(LEADS_V3 && l.proximo_contacto) return leadSeg(l).n<3 && pasoVencido(l);
   const sg=leadSeg(l); if(sg.n>=3) return false;
   const desde = sg.at || l.contactado_at || l.created_at;
   return leadHoras(desde) >= [48, 24*5, 24*7][sg.n];
@@ -10797,7 +10848,8 @@ function seguimientoLead(id){
 }
 async function registrarSeguimiento(l){
   const sg=leadSeg(l); const n=Math.min(sg.n+1,3); const ahora=new Date().toISOString();
-  if(LEADS_V2){ const {error}=await SB.from('leads').update({seguimientos:n, ultimo_seguimiento_at:ahora, actualizado_at:ahora}).eq('id', l.id); if(!error){ l.seguimientos=n; l.ultimo_seguimiento_at=ahora; } }
+  if(LEADS_V2){ const upd={seguimientos:n, ultimo_seguimiento_at:ahora, actualizado_at:ahora}; if(LEADS_V3) upd.proximo_contacto=fechaEnDias([5,5,7,7][n]);
+    const {error}=await SB.from('leads').update(upd).eq('id', l.id); if(!error) Object.assign(l,upd); }
   else guardarLeadLS('zit_lead_seg', l.id, {n, at:ahora});
   renderLeads();
   toast(n>=3?'🔁 Último seguimiento enviado':'🔁 Seguimiento '+n+'/3 registrado','ok');
@@ -10852,8 +10904,13 @@ async function enviarContactoLead(){
   cerrarContactoLead();
   if(l.estado==='nuevo'){
     const ahora = new Date().toISOString();
-    const {error} = await SB.from('leads').update({estado:'contactado', contactado_at:ahora, actualizado_at:ahora}).eq('id', l.id);
-    if(!error){ l.estado='contactado'; l.contactado_at=ahora; renderLeads(); }
+    const upd={estado:'contactado', contactado_at:ahora, actualizado_at:ahora}; if(LEADS_V3) upd.proximo_contacto=fechaEnDias(2);
+    const {error} = await SB.from('leads').update(upd).eq('id', l.id);
+    if(!error){ Object.assign(l,upd); renderLeads(); }
+  } else if(LEADS_V3 && enCurso(l) && (!l.proximo_contacto || pasoVencido(l))){
+    const upd={proximo_contacto:fechaEnDias(5), actualizado_at:new Date().toISOString()};
+    const {error} = await SB.from('leads').update(upd).eq('id', l.id);
+    if(!error){ Object.assign(l,upd); renderLeads(); }
   }
 }
 
