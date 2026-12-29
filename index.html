@@ -6107,19 +6107,26 @@ function calcularProgresoSueldo(){
     else pool += base;
   });
 
-  const tasa = tasaSueldoPorTotal(pool);
+  const tasa = tasaSueldoPorTotal(pool, mesKey);
   const sueldo = Math.round(pool*tasa) + sueldoPasaporte;
 
   // Próximo umbral de la escala
-  let proximoUmbral;
-  if(pool < 10000000) proximoUmbral = 10000000;
-  else if(pool <= 15000000) proximoUmbral = 15000001;
-  else {
-    const bloques = Math.ceil((pool - 15000000) / 5000000);
-    proximoUmbral = 15000000 + bloques*5000000 + 1;
+  const esc = escalaSueldoDelMes(mesKey);
+  let proximoUmbral, pisoTramo;
+  const pisoSig = esc.pisos.find(([piso])=>pool < piso);
+  if(pisoSig){
+    proximoUmbral = pisoSig[0];
+    pisoTramo = esc.pisos[esc.pisos.indexOf(pisoSig)-1][0];
+  } else if(pool <= esc.tope){
+    proximoUmbral = esc.tope + 1;
+    pisoTramo = esc.pisos[esc.pisos.length-1][0];
+  } else {
+    const bloques = Math.ceil((pool - esc.tope) / esc.bloque);
+    proximoUmbral = esc.tope + bloques*esc.bloque + 1;
+    pisoTramo = proximoUmbral - esc.bloque - 1;
   }
   const falta = Math.max(0, proximoUmbral - pool);
-  const proximaTasa = tasaSueldoPorTotal(proximoUmbral);
+  const proximaTasa = tasaSueldoPorTotal(proximoUmbral, mesKey);
 
   // Cuánto MÁS cobraría si cruza el escalón (el número que motiva de verdad,
   // porque el % nuevo se aplica sobre todo lo facturado del mes)
@@ -6127,7 +6134,6 @@ function calcularProgresoSueldo(){
   const gananciaExtra = sueldoSiCruza - sueldo;
 
   // % de avance dentro del tramo actual, para la barrita
-  const pisoTramo = pool < 10000000 ? 0 : (pool <= 15000000 ? 10000000 : proximoUmbral - 5000001);
   const pctTramo = Math.min(100, Math.max(0, Math.round(((pool - pisoTramo)/(proximoUmbral - pisoTramo))*100)));
 
   return {pool, tasa, sueldo, falta, proximaTasa, gananciaExtra, pctTramo, mesKey};
@@ -6552,6 +6558,11 @@ function esSoloBelen(tipo){
      >15M–20M → 23%
      >20M–25M → 24%   ...y así, +1% cada 5 millones más, sin techo.
 
+   DESDE EL 1/1/2027 (los tramos suben 8%, igual que los precios):
+     hasta 8,1M → 20% · 8,1–10,8M → 21% · 10,8–16,2M → 22%
+     >16,2M–21,6M → 23% ...y así, +1% cada 5,4 millones más.
+     Los meses de 2026 se siguen calculando con la escala de arriba.
+
    Por fila:
      · Divorcio y Correo → $0 (ya dan 0 en la fórmula base de A Pagar)
      · CIE → suma normal al pozo y toma el % escalonado del mes
@@ -6570,13 +6581,25 @@ function esGestoraConSueldo(gestor){
 function esPasaporte(tipo){
   return /\bpasaporte\b/.test((tipo||'').toLowerCase());
 }
-// Tasa según el total facturado (SIN pasaporte): 20% base, 22% en
-// 10-15M, y +1% cada 5 millones más allá de los 15M, sin límite.
-function tasaSueldoPorTotal(total){
-  if(total < 10000000) return 0.20;
-  if(total <= 15000000) return 0.22;
-  const bloquesExtra = Math.ceil((total - 15000000) / 5000000);
-  return 0.22 + bloquesExtra*0.01;
+// Escalas de sueldo por fecha de vigencia. Para actualizar los tramos una
+// vez al año: agregar una fila nueva ARRIBA, sin tocar las anteriores (así
+// los meses ya pagados no cambian).
+//   pisos: [desde cuánto facturado, tasa] · tope: fin del tramo del 22%
+//   bloque: cada cuánto suma +1% después del tope, sin límite
+const ESCALAS_SUELDO = [
+  {desde:'2027-01', pisos:[[0,0.20],[8100000,0.21],[10800000,0.22]], tope:16200000, bloque:5400000},
+  {desde:'0000-00', pisos:[[0,0.20],[10000000,0.22]],                tope:15000000, bloque:5000000}
+];
+function escalaSueldoDelMes(mesKey){
+  return ESCALAS_SUELDO.find(e=>(mesKey||'')>=e.desde) || ESCALAS_SUELDO[ESCALAS_SUELDO.length-1];
+}
+// Tasa según el total facturado del mes (SIN pasaporte).
+function tasaSueldoPorTotal(total, mesKey){
+  const e = escalaSueldoDelMes(mesKey);
+  if(total > e.tope) return 0.22 + Math.ceil((total - e.tope) / e.bloque)*0.01;
+  let tasa = e.pisos[0][1];
+  e.pisos.forEach(([piso,t])=>{ if(total >= piso) tasa = t; });
+  return tasa;
 }
 // Arma el mapa {id de fila -> sueldo} agrupando TODO el historial de
 // cada gestora con sueldo, mes por mes, para que la tasa escalonada
@@ -6594,12 +6617,12 @@ function calcularMapaSueldoPorFila(){
     (porGestorMes[key]=porGestorMes[key]||[]).push(r);
   });
 
-  Object.values(porGestorMes).forEach(filas=>{
+  Object.entries(porGestorMes).forEach(([key,filas])=>{
     let totalPool = 0;
     filas.forEach(r=>{
       if(!esPasaporte(r.tipo)) totalPool += calcularAPagarExcel(r);
     });
-    const tasa = tasaSueldoPorTotal(totalPool);
+    const tasa = tasaSueldoPorTotal(totalPool, key.split('|')[1]);
     filas.forEach(r=>{
       const base = calcularAPagarExcel(r); // ya da 0 para CIE/Divorcio/Correo
       mapa[r.id] = esPasaporte(r.tipo) ? Math.round(base*0.4) : Math.round(base*tasa);
@@ -6615,9 +6638,55 @@ function calcularMapaSueldoPorFila(){
 /* ══ OBJETIVO de fin de año (solo el número, sin avance) ══ */
 const OBJETIVOS_SUELDO={ malena:{nombre:'Male', monto:6000000}, sofia:{nombre:'Sofi', monto:2500000} };
 const OBJETIVO_HASTA='2026-12-31';
+/* ══ OBJETIVO 2027 de Male: bono mensual por niveles + fondo en dólares.
+   Cuenta TODO lo facturado del mes (A Pagar), pasaportes incluidos. ══ */
+const OBJETIVO_2027={ gestora:'malena', nombre:'Male', desde:'2027-01-01', hasta:'2027-12-31',
+  niveles:[[30000000,300000],[33000000,600000],[36000000,1000000]], fondoUSD:200 };
+function htmlObjetivo2027(){
+  const o=OBJETIVO_2027, n=v=>v.toLocaleString('es-AR');
+  return `
+  <div style="margin:4px 0 14px;padding:18px 22px;border-radius:20px;background:linear-gradient(135deg,var(--rosa) 0%,#F06A98 55%,var(--rosa2) 100%);color:#fff;box-shadow:0 10px 26px rgba(224,69,123,.35);position:relative;overflow:hidden">
+    <div style="position:absolute;right:-6px;top:-14px;font-size:96px;opacity:.2">🎯</div>
+    <div style="font-size:12px;font-weight:800;letter-spacing:1.5px;text-transform:uppercase;opacity:.92">🎯 Objetivos 2027 de ${o.nombre} · todos los meses</div>
+    <div style="font-family:'Pacifico',cursive;font-size:28px;line-height:1.35;margin:6px 0 10px">Este año vas por más 💖</div>
+    <div style="display:flex;flex-wrap:wrap;gap:10px;position:relative">
+      ${o.niveles.map(([meta,bono],i)=>`<div style="flex:1 1 150px;background:#fff;color:var(--rosa);border-radius:14px;padding:10px 14px">
+        <div style="font-size:12px;font-weight:800">${'⭐'.repeat(i+1)} Facturás $${meta/1000000} M</div>
+        <div style="font-size:20px;font-weight:900">+ $${n(bono)}</div>
+      </div>`).join('')}
+    </div>
+    <div style="font-size:12.5px;font-weight:700;margin-top:8px">Cobrás el bono más alto al que llegues en el mes. Los pasaportes también suman.</div>
+    <div style="display:inline-block;margin-top:10px;padding:7px 14px;border-radius:14px;background:#fff;color:var(--rosa);font-size:14px;font-weight:900">✈️ Cada mes de $${o.niveles[0][0]/1000000} M o más suma USD ${o.fondoUSD} a tu fondo. Lo cobrás en diciembre si seguís en Zittano</div>
+  </div>`;
+}
+// Escala de comisión a la vista (Male y Sofi), hasta el 30%. Sale de
+// ESCALAS_SUELDO, así siempre coincide con lo que calcula el sueldo.
+function htmlEscalaSueldo(mesKey){
+  const e=escalaSueldoDelMes(mesKey), M=v=>'$'+(v/1000000).toLocaleString('es-AR',{maximumFractionDigits:1})+' M';
+  const tramos=e.pisos.map(([piso,t],i)=>[piso, i+1<e.pisos.length?e.pisos[i+1][0]:e.tope, Math.round(t*100)]);
+  for(let d=e.tope,p=23;p<=30;p++,d+=e.bloque) tramos.push([d,d+e.bloque,p]);
+  return `
+  <div style="margin:0 0 14px;padding:16px 18px;border-radius:20px;background:#fff;border:2px solid var(--rosa2);box-shadow:0 6px 18px rgba(224,69,123,.12)">
+    <div style="font-family:'Pacifico',cursive;font-size:22px;color:var(--rosa);line-height:1.4">Tu escala 2027: cuanto más facturás, más ganás 🚀</div>
+    <div style="font-size:12.5px;font-weight:700;color:#6b5560;margin:2px 0 12px">El % corre sobre todo lo que facturás en el mes, sin contar pasaportes, que van aparte al 40%.</div>
+    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(112px,1fr));gap:8px">
+      ${tramos.map(([d,h,p],i)=>{ const f=i/(tramos.length-1), osc=f>.45;
+        return `<div style="border-radius:14px;padding:9px 6px;text-align:center;background:rgba(207,48,105,${(osc?.72+.28*f:.07+.35*f).toFixed(2)});color:${osc?'#fff':'#7a1f42'}">
+        <div style="font-size:22px;font-weight:900;line-height:1.1">${p}%${p===30?' 👑':''}</div>
+        <div style="font-size:11.5px;font-weight:700;margin-top:3px">${d===0?'hasta '+M(h):p===30?'más de '+M(d):M(d).replace(' M','')+' a '+M(h)}</div>
+      </div>`;}).join('')}
+    </div>
+  </div>`;
+}
 function pintarMetaSueldo(){
   const el=document.getElementById('ing-meta'); if(!el) return;
   const g = curG!=='Belén' ? curG : ((document.getElementById('ing-gestor')||{value:''}).value);
+  // Ellas lo ven desde el 1/1/2027; Belén, al filtrar por gestora, ya lo ve antes.
+  const hoyMeta = new Date();
+  if(esGestoraConSueldo(g) && hoyMeta <= new Date(OBJETIVO_2027.hasta+'T23:59:59') &&
+     (curG==='Belén' || hoyMeta >= new Date(OBJETIVO_2027.desde+'T00:00:00'))){
+    el.innerHTML=(_normGestorIng(g)===OBJETIVO_2027.gestora ? htmlObjetivo2027() : '') + htmlEscalaSueldo('2027-01'); return;
+  }
   const m = OBJETIVOS_SUELDO[_normGestorIng(g)];
   if(!m || new Date() > new Date(OBJETIVO_HASTA+'T23:59:59')){ el.innerHTML=''; return; }
   el.innerHTML=`
