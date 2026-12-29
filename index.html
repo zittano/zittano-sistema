@@ -6103,7 +6103,7 @@ function calcularProgresoSueldo(){
     const base = (r.a_pagar!==null && r.a_pagar!==undefined && r.a_pagar!=='')
       ? (parseFloat(r.a_pagar)||0)
       : calcularAPagarExcel(r);
-    if(esPasaporte(r.tipo)) sueldoPasaporte += Math.round(base*0.4);
+    if(esPasaporte(r.tipo, mesKey)) sueldoPasaporte += Math.round(base*0.4);
     else pool += base;
   });
 
@@ -6578,8 +6578,11 @@ function esGestoraConSueldo(gestor){
   const n=_normGestorIng(gestor);
   return n==='malena' || n==='sofia';
 }
-function esPasaporte(tipo){
-  return /\bpasaporte\b/.test((tipo||'').toLowerCase());
+// Desde el 1/1/2027 también reconoce "pasaportes" en plural (van al 40%).
+// Los meses de 2026 quedan como se calcularon, para no cambiar lo ya pagado.
+function esPasaporte(tipo, mesKey){
+  const t=(tipo||'').toLowerCase();
+  return (mesKey||'')>='2027-01' ? /\bpasaportes?\b/.test(t) : /\bpasaporte\b/.test(t);
 }
 // Escalas de sueldo por fecha de vigencia. Para actualizar los tramos una
 // vez al año: agregar una fila nueva ARRIBA, sin tocar las anteriores (así
@@ -6620,12 +6623,12 @@ function calcularMapaSueldoPorFila(){
   Object.entries(porGestorMes).forEach(([key,filas])=>{
     let totalPool = 0;
     filas.forEach(r=>{
-      if(!esPasaporte(r.tipo)) totalPool += calcularAPagarExcel(r);
+      if(!esPasaporte(r.tipo, key.split('|')[1])) totalPool += calcularAPagarExcel(r);
     });
     const tasa = tasaSueldoPorTotal(totalPool, key.split('|')[1]);
     filas.forEach(r=>{
       const base = calcularAPagarExcel(r); // ya da 0 para CIE/Divorcio/Correo
-      mapa[r.id] = esPasaporte(r.tipo) ? Math.round(base*0.4) : Math.round(base*tasa);
+      mapa[r.id] = esPasaporte(r.tipo, key.split('|')[1]) ? Math.round(base*0.4) : Math.round(base*tasa);
     });
   });
 
