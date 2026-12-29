@@ -6651,16 +6651,19 @@ function calcularMapaSueldoPorFila(){
 /* ══ OBJETIVO de fin de año (solo el número, sin avance) ══ */
 const OBJETIVOS_SUELDO={ malena:{nombre:'Male', monto:6000000}, sofia:{nombre:'Sofi', monto:2500000} };
 const OBJETIVO_HASTA='2026-12-31';
-/* ══ OBJETIVO 2027 de Male: bono mensual por niveles.
+/* ══ OBJETIVOS 2027 de Male y Sofi: premio mensual por niveles.
    Cuenta TODO lo facturado del mes (A Pagar), pasaportes incluidos. ══ */
-const OBJETIVO_2027={ gestora:'malena', nombre:'Male', desde:'2027-01-01', hasta:'2027-12-31',
-  niveles:[[32000000,300000],[35000000,600000],[38000000,1000000]] };
-function htmlObjetivo2027(){
-  const o=OBJETIVO_2027, n=v=>v.toLocaleString('es-AR');
+const OBJETIVO_2027={ desde:'2027-01-01', hasta:'2027-12-31', gestoras:{
+  malena:{nombre:'Male', niveles:[[32000000,300000],[35000000,600000],[38000000,1000000]]},
+  sofia:{nombre:'Sofi', niveles:[[12000000,150000]]}
+} };
+function htmlObjetivo2027(gestora){
+  const o=OBJETIVO_2027.gestoras[gestora]; if(!o) return '';
+  const n=v=>v.toLocaleString('es-AR');
   return `
   <div style="margin:4px 0 12px;padding:16px 18px;border-radius:20px;background:linear-gradient(135deg,var(--rosa) 0%,#F06A98 55%,var(--rosa2) 100%);color:#fff;box-shadow:0 10px 26px rgba(224,69,123,.35)">
     <div style="font-family:'Pacifico',cursive;font-size:25px;line-height:1.35;margin:0 0 10px">${o.nombre}, tu premio del mes 🎯</div>
-    <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px">
+    <div style="display:grid;grid-template-columns:repeat(${o.niveles.length},1fr);gap:8px">
       ${o.niveles.map(([meta,bono])=>`<div style="background:#fff;color:var(--rosa);border-radius:14px;padding:10px 4px;text-align:center">
         <div style="font-size:clamp(14px,4vw,22px);font-weight:900">+$${n(bono)}</div>
         <div style="font-size:12px;font-weight:700;margin-top:2px">con $${meta/1000000} millones</div>
@@ -6694,7 +6697,7 @@ function pintarMetaSueldo(){
   const hoyMeta = new Date();
   if(esGestoraConSueldo(g) && hoyMeta <= new Date(OBJETIVO_2027.hasta+'T23:59:59') &&
      (curG==='Belén' || hoyMeta >= new Date(OBJETIVO_2027.desde+'T00:00:00'))){
-    el.innerHTML=(_normGestorIng(g)===OBJETIVO_2027.gestora ? htmlObjetivo2027() : '') + htmlEscalaSueldo('2027-01'); return;
+    el.innerHTML=htmlObjetivo2027(_normGestorIng(g)) + htmlEscalaSueldo('2027-01'); return;
   }
   const m = OBJETIVOS_SUELDO[_normGestorIng(g)];
   if(!m || new Date() > new Date(OBJETIVO_HASTA+'T23:59:59')){ el.innerHTML=''; return; }
