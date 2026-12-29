@@ -6292,7 +6292,7 @@ function renderIngRow(r){
            </div>`}
     </td>
     <td style="${cellStyle}"><input value="${escH(r.dni_cliente||'')}" placeholder="DNI..." oninput="updIng('${r.id}','dni_cliente',this.value)" style="${inp};min-width:60px"></td>
-    <td style="${cellStyle}"><input value="${escH(r.tipo||'')}" placeholder="consulta, AIRE..." list="ing-tipo-list" oninput="updIng('${r.id}','tipo',this.value)" style="${inp};min-width:88px"></td>
+    <td style="${cellStyle}"><input value="${escH(r.tipo||'')}" placeholder="consulta, AIRE..." list="ing-tipo-list" oninput="updIng('${r.id}','tipo',this.value)" style="${inp};min-width:88px"><div id="mix-${r.id}" style="font-size:10.5px;font-weight:800;color:#b45309;line-height:1.2">${htmlAvisoMixto(r)}</div></td>
     <td style="${cellStyle}"><input type="number" value="${r.efectivo||''}" placeholder="0" oninput="updIngNum('${r.id}','efectivo',this.value)" style="${inp};min-width:64px;color:#1e40af;font-weight:600"></td>
     <td style="${cellStyle}"><input type="number" value="${r.transferencia||''}" placeholder="0" oninput="updIngNum('${r.id}','transferencia',this.value)" style="${inp};min-width:64px;color:#0891b2;font-weight:600"></td>
     <td style="${cellStyle}">
@@ -6506,6 +6506,7 @@ function updIng(id,field,value){
       r.a_pagar = calcularAPagarExcel(r);
       pintarAPagar(r);
     }
+    if(field === 'tipo'){ const mx=document.getElementById('mix-'+id); if(mx) mx.textContent=htmlAvisoMixto(r); }
     if(field === 'tipo' || field === 'gestor'){
       refrescarColumnaSueldo();
     }
@@ -6596,6 +6597,15 @@ const ESCALAS_SUELDO = [
 function escalaSueldoDelMes(mesKey){
   return ESCALAS_SUELDO.find(e=>(mesKey||'')>=e.desde) || ESCALAS_SUELDO[ESCALAS_SUELDO.length-1];
 }
+// Un ingreso que junta pasaporte con otro trámite se paga entero al 40%.
+// Desde 2027 se avisa para que carguen el pasaporte en un renglón aparte.
+function esPasaporteMixto(r){
+  const t=(r&&r.tipo||'').toLowerCase();
+  return (r&&r.fecha||'')>='2027-01' && /\bpasaportes?\b/.test(t) && /\b(aires?|cies?|spid|c[oó]dices?|cf|actas?|tradus?|cne|hono|inscripci[oó]n(es)?)\b/.test(t);
+}
+function htmlAvisoMixto(r){
+  return esPasaporteMixto(r) ? '✂️ Cargá el pasaporte en un renglón aparte' : '';
+}
 // Tasa según el total facturado del mes (SIN pasaporte).
 function tasaSueldoPorTotal(total, mesKey){
   const e = escalaSueldoDelMes(mesKey);
@@ -6648,36 +6658,33 @@ const OBJETIVO_2027={ gestora:'malena', nombre:'Male', desde:'2027-01-01', hasta
 function htmlObjetivo2027(){
   const o=OBJETIVO_2027, n=v=>v.toLocaleString('es-AR');
   return `
-  <div style="margin:4px 0 14px;padding:18px 22px;border-radius:20px;background:linear-gradient(135deg,var(--rosa) 0%,#F06A98 55%,var(--rosa2) 100%);color:#fff;box-shadow:0 10px 26px rgba(224,69,123,.35);position:relative;overflow:hidden">
-    <div style="position:absolute;right:-6px;top:-14px;font-size:96px;opacity:.2">🎯</div>
-    <div style="font-size:12px;font-weight:800;letter-spacing:1.5px;text-transform:uppercase;opacity:.92">🎯 Objetivos 2027 de ${o.nombre} · todos los meses</div>
-    <div style="font-family:'Pacifico',cursive;font-size:28px;line-height:1.35;margin:6px 0 10px">Este año vas por más 💖</div>
-    <div style="display:flex;flex-wrap:wrap;gap:10px;position:relative">
-      ${o.niveles.map(([meta,bono],i)=>`<div style="flex:1 1 150px;background:#fff;color:var(--rosa);border-radius:14px;padding:10px 14px">
-        <div style="font-size:12px;font-weight:800">${'⭐'.repeat(i+1)} Facturás $${meta/1000000} millones</div>
-        <div style="font-size:20px;font-weight:900">+ $${n(bono)}</div>
+  <div style="margin:4px 0 12px;padding:16px 18px;border-radius:20px;background:linear-gradient(135deg,var(--rosa) 0%,#F06A98 55%,var(--rosa2) 100%);color:#fff;box-shadow:0 10px 26px rgba(224,69,123,.35)">
+    <div style="font-family:'Pacifico',cursive;font-size:25px;line-height:1.35;margin:0 0 10px">${o.nombre}, tu premio del mes 🎯</div>
+    <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px">
+      ${o.niveles.map(([meta,bono])=>`<div style="background:#fff;color:var(--rosa);border-radius:14px;padding:10px 4px;text-align:center">
+        <div style="font-size:clamp(14px,4vw,22px);font-weight:900">+$${n(bono)}</div>
+        <div style="font-size:12px;font-weight:700;margin-top:2px">con $${meta/1000000} millones</div>
       </div>`).join('')}
     </div>
-    <div style="font-size:12.5px;font-weight:700;margin-top:8px">Cobrás el bono más alto al que llegues en el mes. Los pasaportes también suman.</div>
   </div>`;
 }
 // Escala de comisión a la vista (Male y Sofi), hasta el 30%. Sale de
 // ESCALAS_SUELDO, así siempre coincide con lo que calcula el sueldo.
 function htmlEscalaSueldo(mesKey){
   const e=escalaSueldoDelMes(mesKey), M=v=>'$'+(v/1000000).toLocaleString('es-AR',{maximumFractionDigits:1})+' M';
-  const tramos=e.pisos.map(([piso,t],i)=>[piso, i+1<e.pisos.length?e.pisos[i+1][0]:e.tope, Math.round(t*100)]);
-  for(let d=e.tope,p=23;p<=30;p++,d+=e.bloque) tramos.push([d,d+e.bloque,p]);
+  const tramos=e.pisos.map(([piso,t])=>[piso, Math.round(t*100)]);
+  for(let d=e.tope,p=23;p<=30;p++,d+=e.bloque) tramos.push([d,p]);
   return `
-  <div style="margin:0 0 14px;padding:16px 18px;border-radius:20px;background:#fff;border:2px solid var(--rosa2);box-shadow:0 6px 18px rgba(224,69,123,.12)">
-    <div style="font-family:'Pacifico',cursive;font-size:22px;color:var(--rosa);line-height:1.4">Tu escala 2027: cuanto más facturás, más ganás 🚀</div>
-    <div style="font-size:12.5px;font-weight:700;color:#6b5560;margin:2px 0 12px">El % corre sobre todo lo que facturás en el mes, sin contar pasaportes, que van aparte al 40%.</div>
-    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(112px,1fr));gap:8px">
-      ${tramos.map(([d,h,p],i)=>{ const f=i/(tramos.length-1), osc=f>.45;
-        return `<div style="border-radius:14px;padding:9px 6px;text-align:center;background:rgba(207,48,105,${(osc?.72+.28*f:.07+.35*f).toFixed(2)});color:${osc?'#fff':'#7a1f42'}">
-        <div style="font-size:22px;font-weight:900;line-height:1.1">${p}%${p===30?' 👑':''}</div>
-        <div style="font-size:11.5px;font-weight:700;margin-top:3px">${d===0?'hasta '+M(h):p===30?'más de '+M(d):M(d).replace(' M','')+' a '+M(h)}</div>
+  <div style="margin:0 0 14px;padding:14px 16px;border-radius:20px;background:#fff;border:2px solid var(--rosa2)">
+    <div style="font-family:'Pacifico',cursive;font-size:19px;color:var(--rosa);line-height:1.4;margin-bottom:8px">Tu comisión sube con vos 🚀</div>
+    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(58px,1fr));gap:6px">
+      ${tramos.map(([d,p],i)=>{ const f=i/(tramos.length-1), osc=f>.45;
+        return `<div style="border-radius:12px;padding:7px 2px;text-align:center;background:rgba(207,48,105,${(osc?.72+.28*f:.07+.35*f).toFixed(2)});color:${osc?'#fff':'#7a1f42'}">
+        <div style="font-size:17px;font-weight:900;line-height:1.1">${p}%</div>
+        <div style="font-size:11px;font-weight:700;margin-top:2px">${d===0?'base':M(d)}</div>
       </div>`;}).join('')}
     </div>
+    <div style="font-size:11.5px;font-weight:700;color:#6b5560;margin-top:8px">Pasaportes: aparte, siempre 40%</div>
   </div>`;
 }
 function pintarMetaSueldo(){
