@@ -708,6 +708,21 @@ tr.row-int{background:#fff7ed!important;}
 .md-top{display:flex;justify-content:space-between;align-items:flex-end;gap:12px;margin-bottom:14px;flex-wrap:wrap}
 .md-hola{font-family:"Pacifico",cursive;color:var(--rosa);font-size:30px;line-height:1.2}
 .md-fecha{font-size:13px;color:#5B7A93;margin-top:2px;text-transform:capitalize}
+#pausa-dia{position:fixed;right:20px;bottom:20px;z-index:9000;max-width:325px;pointer-events:none}
+.pd-card{pointer-events:auto;background:#fff;border:1.5px solid var(--cel2);border-radius:20px;padding:16px 18px 15px;box-shadow:0 16px 40px rgba(44,93,133,.20);position:relative;animation:pdEntra .5s cubic-bezier(.2,.9,.3,1.2) both}
+@keyframes pdEntra{from{opacity:0;transform:translateY(22px) scale(.96)}to{opacity:1;transform:none}}
+.pd-card.sale{animation:pdSale .3s ease-in forwards}
+@keyframes pdSale{to{opacity:0;transform:translateY(16px) scale(.97)}}
+.pd-x{position:absolute;top:9px;right:11px;border:none;background:transparent;color:#9fb6c7;font-size:17px;line-height:1;cursor:pointer;padding:3px}
+.pd-x:hover{color:var(--rosa)}
+.pd-k{display:flex;align-items:center;gap:7px;font-size:10px;font-weight:800;letter-spacing:1.3px;text-transform:uppercase;color:#2C5D85;opacity:.72;margin-bottom:5px}
+.pd-t{font-size:15px;font-weight:700;color:var(--grd);line-height:1.35;margin-bottom:12px;padding-right:14px}
+.pd-go{display:block;text-align:center;padding:10px 16px;border-radius:999px;background:var(--rosa);color:#fff;font-size:13px;font-weight:800;text-decoration:none;box-shadow:0 5px 14px rgba(224,69,123,.28)}
+.pd-go:hover{background:#C93468}
+.pd-pie{text-align:center;margin-top:8px}
+.pd-pie button{border:none;background:transparent;color:#8aa4b8;font-size:11.5px;font-weight:600;cursor:pointer}
+.pd-pie button:hover{color:var(--rosa)}
+@media(max-width:620px){#pausa-dia{left:14px;right:14px;bottom:14px;max-width:none}}
 .md-anotar{display:flex;gap:8px;margin-bottom:16px}
 .md-anotar input{flex:1;border:1.5px solid var(--bo);border-radius:999px;padding:11px 18px;font-size:14px;font-family:inherit;background:#fff}
 .md-anotar input:focus{outline:none;border-color:var(--rosa2)}
@@ -3093,6 +3108,7 @@ async function logout(){
 
 // INIT
 function initApp(){
+  programarPausaDelDia();
   // Force clear with multiple attempts to defeat browser autocomplete
   const clearForm=()=>{
     ['e-nom','e-ape','e-dni','e-cel','e-mail','e-dom','e-asc','e-par','e-nac','e-com','e-cas','e-pad','e-obj'].forEach(id=>{
@@ -8811,6 +8827,70 @@ function mdDias(iso){
 }
 function mdTel(c){ return String(c&&c.celular||'').replace(/\D/g,''); }
 
+/* ══════════════════════════════════════════════════════════════
+   LA PAUSA DEL DIA — una meditacion de mindfulness por dia.
+   Pedido de Belu el 30/12/2026.
+
+   Por que no hay links a videos puestos a mano: los videos de YouTube se
+   borran, se hacen privados o cambian de dueno, y un link roto cada tantas
+   semanas es peor que no tener nada. Cada tema abre una busqueda de YouTube
+   ya filtrada por duracion (de 4 a 20 minutos), asi siempre hay algo que
+   escuchar y nunca se cae. El tema cambia solo cada dia.
+   ══════════════════════════════════════════════════════════════ */
+const MEDITA_TEMAS = [
+  {t:'Respirar y nada más, diez minutos',           q:'meditación mindfulness respiración guiada 10 minutos'},
+  {t:'Soltar la cabeza antes de empezar el día',    q:'meditación guiada para empezar el día mindfulness 10 minutos'},
+  {t:'Bajar un cambio cuando el día viene cargado', q:'meditación guiada para calmar la ansiedad 10 minutos'},
+  {t:'Escaneo del cuerpo, de los pies a la cabeza', q:'meditación body scan escaneo corporal guiado 15 minutos'},
+  {t:'Agradecer tres cosas y seguir',               q:'meditación guiada gratitud mindfulness 10 minutos'},
+  {t:'Volver al presente cuando la mente se va',    q:'meditación atención plena volver al presente 10 minutos'},
+  {t:'Aflojar los hombros y la mandíbula',          q:'meditación guiada relajación muscular tensión 10 minutos'},
+  {t:'Diez minutos de silencio con una campana',    q:'meditación silencio campana mindfulness 10 minutos'},
+  {t:'Dejar pasar los pensamientos como nubes',     q:'meditación observar los pensamientos mindfulness 12 minutos'},
+  {t:'Un rato de amabilidad con vos misma',         q:'meditación guiada amor propio compasión 10 minutos'},
+  {t:'Cortar el día por la mitad y respirar',       q:'meditación guiada pausa mediodía mindfulness 10 minutos'},
+  {t:'Aceptar que hoy fue lo que fue',              q:'meditación guiada aceptación mindfulness 15 minutos'},
+  {t:'Caminar despacio, prestando atención',        q:'meditación caminando mindfulness guiada 10 minutos'},
+  {t:'Cerrar el día y soltar el trabajo',           q:'meditación guiada para terminar el día mindfulness 10 minutos'},
+];
+function _medHoyKey(){
+  const d=new Date();
+  return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+}
+function medDelDia(){
+  const d=new Date(), ini=new Date(d.getFullYear(),0,1);
+  const dia=Math.floor((d-ini)/86400000);
+  return MEDITA_TEMAS[dia % MEDITA_TEMAS.length];
+}
+// sp=EgIYAw%3D%3D es el filtro de YouTube "duracion media" (4 a 20 minutos)
+function medLink(q){
+  return 'https://www.youtube.com/results?search_query='+encodeURIComponent(q)+'&sp=EgIYAw%3D%3D';
+}
+function medCerrar(porHoy){
+  if(porHoy){ try{ localStorage.setItem('zittano_pausa_'+_medHoyKey(),'1'); }catch(e){} }
+  const c=document.querySelector('#pausa-dia .pd-card');
+  if(c){ c.classList.add('sale'); setTimeout(()=>{const w=document.getElementById('pausa-dia'); if(w) w.innerHTML='';},300); }
+}
+// Entra sola una vez por dia, 45 segundos despues de abrir el sistema, este
+// donde este la persona. No tapa nada: es un globito abajo a la derecha.
+function mostrarPausaDelDia(){
+  const w=document.getElementById('pausa-dia'); if(!w) return;
+  try{ if(localStorage.getItem('zittano_pausa_'+_medHoyKey())) return; }catch(e){}
+  const m=medDelDia();
+  w.innerHTML=`
+    <div class="pd-card">
+      <button class="pd-x" onclick="medCerrar(false)" title="Cerrar">\u00d7</button>
+      <div class="pd-k">\u{1F9D8} La pausa de hoy \u00b7 10 a 15 min</div>
+      <div class="pd-t">${escH(m.t)}</div>
+      <a class="pd-go" href="${medLink(m.q)}" target="_blank" rel="noopener" onclick="medCerrar(true)">\u25b6 Escuchar</a>
+      <div class="pd-pie"><button onclick="medCerrar(true)">hoy no</button></div>
+    </div>`;
+}
+function programarPausaDelDia(){
+  try{ if(localStorage.getItem('zittano_pausa_'+_medHoyKey())) return; }catch(e){}
+  setTimeout(mostrarPausaDelDia, 45000);
+}
+
 async function loadMiDia(){
   const quien = mdQuien();
   const selG = document.getElementById('md-gestor');
@@ -12017,5 +12097,7 @@ function renderOficinaEquipo(){
   }).join('');
 }
 </script>
+<!-- La pausa del dia: avisito que entra solo una vez por dia, en cualquier pantalla. -->
+<div id="pausa-dia"></div>
 </body>
 </html>
