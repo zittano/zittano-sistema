@@ -1371,7 +1371,8 @@ body{background:var(--bg);}
   .ted-x{position:absolute;top:14px;right:16px;background:none;border:none;color:rgba(255,255,255,.35);font-size:17px;cursor:pointer;padding:4px 7px;line-height:1;}
   .ted-x:hover{color:rgba(255,255,255,.8);}
   </style>
-  <div id="ted-wrap"></div>
+  <!-- La charla TED de la semana se saco de Ingresos el 30/12/2026: esta es la
+       pantalla donde cargan plata, no donde se inspiran. -->
   <!-- La tarjeta del "hoy" se saco el 30/12/2026: a Belu le restaba mas de lo que sumaba. -->
 
   <!-- Cards resumen -->
@@ -6681,13 +6682,16 @@ function htmlObjetivo2027(gestora){
   const o=OBJETIVO_2027.gestoras[gestora]; if(!o) return '';
   const n=v=>v.toLocaleString('es-AR');
   return `
-  <div style="margin:4px 0 12px;padding:16px 18px;border-radius:20px;background:linear-gradient(135deg,var(--rosa) 0%,#F06A98 55%,var(--rosa2) 100%);color:#fff;box-shadow:0 10px 26px rgba(224,69,123,.35)">
-    <div style="font-family:'Pacifico',cursive;font-size:25px;line-height:1.35;margin:0 0 10px">${o.nombre}, tu premio del mes 🎯</div>
-    <div style="display:grid;grid-template-columns:repeat(${o.niveles.length},1fr);gap:8px">
-      ${o.niveles.map(([meta,bono])=>`<div style="background:#fff;color:var(--rosa);border-radius:14px;padding:10px 4px;text-align:center">
-        <div style="font-size:clamp(14px,4vw,22px);font-weight:900">+$${n(bono)}</div>
-        <div style="font-size:12px;font-weight:700;margin-top:2px">con $${meta/1000000} millones</div>
-      </div>`).join('')}
+  <div style="margin:4px 0 12px;padding:11px 16px;border-radius:14px;background:#fff;border:1px solid var(--rosa2)">
+    <div style="display:flex;align-items:baseline;gap:8px;flex-wrap:wrap;margin-bottom:8px">
+      <span style="font-size:10px;font-weight:700;letter-spacing:1.2px;text-transform:uppercase;color:#a8899a">Premio del mes</span>
+      <span style="font-family:'Pacifico',cursive;font-size:16px;color:var(--rosa)">${o.nombre}</span>
+    </div>
+    <div style="display:flex;gap:7px;flex-wrap:wrap">
+      ${o.niveles.map(([meta,bono])=>`<span style="display:inline-flex;align-items:baseline;gap:5px;background:#FDE8EF;border-radius:999px;padding:4px 11px">
+        <b style="font-size:13px;font-weight:800;color:var(--rosa)">+$${n(bono)}</b>
+        <span style="font-size:10.5px;color:#6b5560">con $${meta/1000000} M</span>
+      </span>`).join('')}
     </div>
   </div>`;
 }
@@ -6698,12 +6702,12 @@ function htmlEscalaSueldo(mesKey){
   const tramos=e.pisos.map(([piso,t])=>[piso, Math.round(t*100)]);
   for(let d=e.tope,p=23;p<=30;p++,d+=e.bloque) tramos.push([d,p]);
   return `
-  <div style="margin:0 0 14px;padding:14px 16px;border-radius:20px;background:#fff;border:2px solid var(--rosa2)">
-    <div style="font-family:'Pacifico',cursive;font-size:19px;color:var(--rosa);line-height:1.4;margin-bottom:8px">Tu comisión sube con vos 🚀</div>
+  <div style="margin:0 0 14px;padding:11px 14px;border-radius:14px;background:#fff;border:1px solid var(--rosa2)">
+    <div style="font-family:'Pacifico',cursive;font-size:15px;color:var(--rosa);line-height:1.4;margin-bottom:7px">Tu comisión sube con vos</div>
     <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(58px,1fr));gap:6px">
       ${tramos.map(([d,p],i)=>{ const f=i/(tramos.length-1), osc=f>.45;
         return `<div style="border-radius:12px;padding:7px 2px;text-align:center;background:rgba(207,48,105,${(osc?.72+.28*f:.07+.35*f).toFixed(2)});color:${osc?'#fff':'#7a1f42'}">
-        <div style="font-size:17px;font-weight:900;line-height:1.1">${p}%</div>
+        <div style="font-size:14px;font-weight:800;line-height:1.1">${p}%</div>
         <div style="font-size:11px;font-weight:700;margin-top:2px">${d===0?'base':M(d)}</div>
       </div>`;}).join('')}
     </div>
@@ -6721,13 +6725,13 @@ function pintarMetaSueldo(){
   }
   const m = OBJETIVOS_SUELDO[_normGestorIng(g)];
   if(!m || new Date() > new Date(OBJETIVO_HASTA+'T23:59:59')){ el.innerHTML=''; return; }
+  // Delicado, a pedido de Belu (30/12/2026): una linea fina, no un cartelon.
   el.innerHTML=`
-  <div style="margin:4px 0 14px;padding:18px 22px;border-radius:20px;background:linear-gradient(135deg,var(--rosa) 0%,#F06A98 55%,var(--rosa2) 100%);color:#fff;box-shadow:0 10px 26px rgba(224,69,123,.35);position:relative;overflow:hidden">
-    <div style="position:absolute;right:-6px;top:-14px;font-size:96px;opacity:.2">🎯</div>
-    <div style="font-size:12px;font-weight:800;letter-spacing:1.5px;text-transform:uppercase;opacity:.92">🎯 Objetivo de ${m.nombre} · antes de que termine el año</div>
-    <div style="font-family:'Pacifico',cursive;font-size:34px;line-height:1.35;margin:6px 0 4px">Cobrar $${m.monto.toLocaleString('es-AR')} 💖</div>
-    <div style="font-size:16px;font-weight:900">¡Vos podés! Cada cliente te acerca ✨</div>
-    <div style="display:inline-block;margin-top:10px;padding:7px 14px;border-radius:999px;background:#fff;color:var(--rosa);font-size:14px;font-weight:900;box-shadow:0 4px 10px rgba(0,0,0,.08)">🎁 Si llegás, ¡te espera un regalo sorpresa!</div>
+  <div style="margin:4px 0 12px;padding:10px 16px;border-radius:14px;background:#fff;border:1px solid var(--rosa2);display:flex;align-items:baseline;gap:10px;flex-wrap:wrap">
+    <span style="font-size:10px;font-weight:700;letter-spacing:1.2px;text-transform:uppercase;color:#a8899a">Objetivo de ${m.nombre}</span>
+    <span style="font-family:'Pacifico',cursive;font-size:17px;color:var(--rosa);line-height:1.3">$${m.monto.toLocaleString('es-AR')}</span>
+    <span style="font-size:11.5px;color:#6b5560">antes de que termine el año</span>
+    <span style="margin-left:auto;font-size:11px;font-weight:700;color:var(--rosa)">🎁 hay regalo sorpresa</span>
   </div>`;
 }
 function htmlTarjetaSueldo(ps){
@@ -9292,7 +9296,6 @@ function lanzarConfettiMotiv(){
 async function loadIngresos(){
   console.log('🔄 Cargando ingresos...');
   actualizarListaTipos();
-  renderFraseSemana();
   
   // PASO 1: Cargar desde localStorage (persistencia garantizada)
   let localIngresos = [];
